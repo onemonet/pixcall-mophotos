@@ -1,0 +1,65 @@
+{
+  "id": "pixcall-dodomap",
+  "name": "%name%",
+  "description": "%description%",
+  "version": "0.9.0-beta.7",
+  "author": "Dodo",
+  "icon": "icons/icon.png",
+  "minimum_core_version": "0.9.7",
+  "permissions": {
+    "fs": {
+      "read": true,
+      "write": true
+    },
+    "sqlite": {
+      "read": true,
+      "write": true
+    },
+    "storage": true
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "dodomap.open",
+        "title": "%open%",
+        "kind": "window",
+        "entry": "index.html",
+        "window": {
+          "width": 1480,
+          "height": 900,
+          "min_width": 1080,
+          "min_height": 700,
+          "resizable": true,
+          "movable": true,
+          "modal": false
+        },
+        "icon": {
+          "light": "icons/context-menu.png",
+          "dark": "icons/context-menu.png"
+        }
+      }
+    ],
+    "context_menus": [
+      {
+        "command": "dodomap.open",
+        "location": "entry_list"
+      },
+      {
+        "command": "dodomap.open",
+        "location": "folder_tree"
+      }
+    ],
+    "page": {
+      "entry": "index.html"
+    },
+    "app_menus": [
+      {
+        "command": "dodomap.open",
+        "location": "file"
+      }
+    ]
+  },
+  "l10n": "./l10n",
+  "default_locale": "zh-CN",
+  "manifest_version": 2
+}

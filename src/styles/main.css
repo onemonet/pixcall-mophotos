@@ -1,0 +1,41 @@
+@import "tailwindcss";
+@plugin "./hero.ts";
+@source "../../node_modules/@heroui/theme/dist/**/*.{js,ts,jsx,tsx}";
+@custom-variant dark (&:is(.dark *));
+@theme inline {--font-sans:"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;}
+html,body,#root{height:100%;margin:0;overflow:hidden}
+body{font-family:var(--font-sans);font-size:14px}
+.map-surface{background:#e6e9e8}
+.dark .map-surface{background:#24282b}
+.leaflet-container{font-family:inherit}
+.leaflet-control-attribution{font-size:10px!important}
+.leaflet-bottom.leaflet-left{bottom:42px}
+button:focus-visible,.leaflet-container:focus-visible{outline:2px solid hsl(var(--heroui-primary))}
+button:focus-visible{outline-offset:2px}
+.app-drag{-webkit-app-region:drag}
+.app-no-drag{-webkit-app-region:no-drag}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition:none!important}}
+
+/* Eagle-style bottom-edge reveal. The transparent hover zone stays over the
+ * map, but the histogram catches mouse gestures only while revealed. */
+.dodomap-timeline-zone{
+ position:absolute;bottom:0;left:50%;transform:translateX(-50%);
+ z-index:1085;width:min(820px,calc(100% - 44px));height:29px;overflow:visible;
+}
+.dodomap-timeline-handle{
+ position:absolute;left:50%;bottom:8px;transform:translateX(-50%);
+ width:56px;height:4px;border-radius:999px;background:rgb(90 100 120 / .48);
+}
+.dodomap-timeline-zone.is-open .dodomap-timeline-handle{background:hsl(var(--heroui-primary))}
+.dodomap-timeline-shell{
+ position:absolute;left:0;right:0;bottom:19px;
+ opacity:0;visibility:hidden;pointer-events:none;transform:translateY(8px);
+ transition:opacity .15s ease,transform .15s ease,visibility .15s ease;
+}
+.dodomap-timeline-zone.is-open .dodomap-timeline-shell{
+ opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0);
+}
+
+/* Shared photo hover: a subtle stationary overlay instead of image scaling. */
+.photo-hover-overlay::after{content:'';position:absolute;inset:0;background:rgb(0 0 0 / .06);opacity:0;pointer-events:none;transition:opacity 150ms ease}
+.photo-hover-overlay:hover::after{opacity:1}

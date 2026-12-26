@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.local
+work/
+
+# Optional separately licensed face models (local use only)
+public/models/*.onnx

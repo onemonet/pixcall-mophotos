@@ -1,0 +1,42 @@
+{
+  "name": "pixcall-dodophotos",
+  "version": "0.9.0-beta.7",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173",
+    "build": "tsc --noEmit && node scripts/licenses.mjs && vite build",
+    "test": "node --experimental-strip-types --test \"tests/*.test.mjs\"",
+    "smoke:timeline": "node scripts/smoke-photo-timeline.mjs",
+    "smoke:dialogs": "node scripts/smoke-global-dialogs.mjs",
+    "smoke:shell": "node scripts/smoke-shell.mjs",
+    "smoke:faces": "node scripts/smoke-faces.mjs"
+  },
+  "dependencies": {
+    "@heroui/react": "^2.8.10",
+    "@internationalized/date": "^3.12.0",
+    "@react-aria/i18n": "^3.12.16",
+    "@zoom-image/core": "^0.43.1",
+    "@zoom-image/react": "^0.6.2",
+    "exifr": "7.1.3",
+    "framer-motion": "^14.10.1",
+    "leaflet": "1.9.4",
+    "lucide-react": "^1.70.0",
+    "onnxruntime-web": "^1.31.1",
+    "pixcall": "0.2.1",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/leaflet": "^1.9.21",
+    "@types/react": "19.2.17",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "6.0.4",
+    "tailwindcss": "^4.3.5",
+    "typescript": "5.9.3",
+    "vite": "8.1.5",
+    "vite-plugin-static-copy": "4.1.1"
+  }
+}
