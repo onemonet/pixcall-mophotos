@@ -1,10 +1,10 @@
-# DodoPhotos 模块边界
+# MoPhotos 模块边界
 
 使用步骤、运行命令和联网说明统一维护在 [README](../README.md)。这里记录代码职责与回归边界，不逐版追加开发日志。版本、权限与入口以清单为准。
 
 ## 依赖方向
 
-- **宿主与存储**：`src/data.ts` 通过 SDK 枚举资源并提取 JPEG 元数据；`src/libraryRoot.ts` 判断资源库身份；`src/sqliteClient.ts` 管理授权、连接和初始化。迁移、事务、失效索引清理分别在 `databaseMigration.ts`、`sqliteTransaction.ts`、`scanCleanup.ts`。不得根据“当前文件夹里没看到”推断照片已永久删除。
+- **宿主与存储**：`src/data.ts` 通过 SDK 枚举资源并提取 JPEG 元数据；`src/libraryRoot.ts` 判断资源库身份；`src/sqliteClient.ts` 管理授权、连接和初始化。建库前检查、事务、失效索引清理分别在 `databaseMigration.ts`、`sqliteTransaction.ts`、`scanCleanup.ts`。不得根据“当前文件夹里没看到”推断照片已永久删除。
 - **页面组合**：`src/App.tsx` 连接宿主、状态和事件，向 `modules/shell`、`modules/gallery` 传入当前范围的条目及回调。不要在视图中重新调用 SDK 按人脸 ID 回查其他文件夹，也不要直接导入数据层。Pixcall 的类型使用 `import type`。
 - **照片展示**：`src/mediaUrls.ts` 仅根据上下文构造地址；`gallery/catalog.ts` 管理排序、去重和日期分组，`gallery/scope.ts` 管理人物范围。照片网格与时间线共用 `justifiedRows.ts`、`photoVisuals.tsx` 和 `openPhotoPreview.ts`。时间线只建立相邻照片的预览列表；显式相册保留整组翻页。
 - **样式**：按钮、输入框等优先沿用 HeroUI；共享的焦点、悬停和动效降级在 `src/styles/main.css`。探索页卡片和子页容器复用 `ExploreCards.tsx`。地图原生标记与 Canvas 不是 DOM 卡片，不能通过旧 HTML 标记样式改外观。
@@ -14,7 +14,7 @@
 ## 回归边界
 
 1. 选择测试文件夹 A，确认子文件夹、无 GPS 照片可见，兄弟目录 B 和回收站不可见。切换到 B，人物数量、头像、详情和地图应同步切换。
-2. 只在副本上验证首次建库、旧库快照、断开授权和冲突处理。中途取消扫描或切换资源库后，不得写入错误的库。失败不能当作“资源不存在”。
+2. 只在副本上验证首次建库、独立库隔离、断开授权和冲突处理。中途取消扫描或切换资源库后，不得写入错误的库。失败不能当作“资源不存在”。
 3. 使用合成日期和不同宽高比测试缩略图、无图兜底、拖动时间条、返回详情及上一张/下一张。大图库需额外检查探索详情页的渲染量；照片主时间线的虚拟化不能代表所有页面。
 4. 分别验证无 Key、仅有 Web 服务 Key、明确开启地点名称三种状态。用模拟请求检查取消和关闭后的行为；真实高德服务与 ONNX 推理需单独授权验收。
 

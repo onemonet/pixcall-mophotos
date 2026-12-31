@@ -1,10 +1,12 @@
-# DodoPhotos for Pixcall
+# MoPhotos for Pixcall
+
+原 DodoPhotos，现更名为 MoPhotos。
 
 在 Pixcall 的指定文件夹里按日期、人物或地点找照片。没有 GPS 的照片也能浏览。插件通过 Pixcall SDK 访问资源库，不需要另起本地服务。
 
 ## 第一次打开
 
-1. 在 Pixcall 打开 **DodoPhotos**。最低宿主版本见 [manifest.json](manifest.json) 的 `minimum_core_version`。旧的插件 ID `pixcall-dodomap` 用于兼容已有安装。
+1. 在 Pixcall 打开 **MoPhotos**。最低宿主版本见 [manifest.json](manifest.json) 的 `minimum_core_version`。
 2. 点 **授权资源库目录**，选择当前资源库的**根目录**，不要选照片子文件夹。此授权仅对当前窗口会话有效。
 3. 如果提示数据库不存在，点 **初始化数据库**，选择本插件安装目录内的 `bootstrap.zip`。新库只需一次。若已有数据库却提示冲突，请先备份并检查，不要覆盖初始化。
 4. 在 **设置 → 相册文件夹** 选要浏览的文件夹。范围包含子文件夹，不含回收站。这里选择照片范围，与第 2 步的目录授权不同。
@@ -20,13 +22,13 @@
 
 | 操作 | 数据去向 |
 | --- | --- |
-| 扫描、人物索引、地点缓存 | 资源库内的 `.pixcall/database/custom-dodophotos.sqlite`。不修改 Pixcall 的 `main.db`。备份或共享资源库时，请把坐标、人脸特征与人物名称当作敏感数据。 |
+| 扫描、人物索引、地点缓存 | 资源库内的 `.pixcall/database/custom-mophotos.sqlite`。不修改 Pixcall 的 `main.db`。备份或共享资源库时，请把坐标、人脸特征与人物名称当作敏感数据。 |
 | 打开地图 | 有高德 Web 端 JS API Key 时可用矢量地图；缺少 Key 或加载失败时使用高德栅格瓦片。请求底图也会联网，**不等于离线模式**。 |
 | 显示地点名称 | 默认关闭。配置高德 **Web 服务 Key** 并明确开启后，才会把照片坐标发给高德解析名称；已有 Key 不代表已同意。关闭后不自动清除已有缓存。 |
 | 搜索地图地点 | 使用 Web 服务 Key 将主动输入的搜索词发给高德，和照片坐标自动解析是不同操作。 |
 | 人脸模型及头像 | 权重按需下载至本机 WebView 的 IndexedDB，头像单独缓存。识别在本机运行。来源、校验与许可见[模型说明](public/models/README.md)。 |
 
-仅有旧库 `custom-dodomap.sqlite` 时，插件先制作快照再迁移，旧文件保留。新旧库同时存在时不会自动合并。不要直接删除旧库或日志文件；清除当前库人脸数据也不会抹除旧库和外部备份。
+本版使用独立的插件 ID 和数据库，按新插件安装；不会读取、迁移、覆盖或清理旧插件的数据。重新安装后须先重新授权资源库根目录，再初始化新库。设置、人物分组和手动标注不会继承；如需识别人脸，请重新配置模型并扫描。
 
 ## 开发和验证
 
@@ -34,10 +36,10 @@
 
 | 命令 | 验证范围 |
 | --- | --- |
-| `npm test` | 数据迁移、扫描、照片分组、地图、人脸与模块边界等自动化测试 |
+| `npm test` | 数据库初始化与隔离、扫描、照片分组、地图、人脸与模块边界等自动化测试 |
 | `npm run smoke:timeline` | 单独构建合成照片夹具，检查虚拟时间线 |
 | `npm run smoke:shell`、`npm run smoke:dialogs`、`npm run smoke:faces` | 检查已构建页面的导航、对话框与人物界面 |
 
-冒烟测试使用独立浏览器配置。找不到 Chrome 或 Edge 时，用 `CHROME_BIN` 指向可执行文件；后三项默认读取 `dist/`，也可用 `DODOPHOTOS_SMOKE_DIST` 指向另一份新构建。浏览器夹具无法替代真实 Pixcall 的授权、迁移、模型推理或地图服务验收。建议仅在测试资源库中做这些检查。
+冒烟测试使用独立浏览器配置。找不到 Chrome 或 Edge 时，用 `CHROME_BIN` 指向可执行文件；后三项默认读取 `dist/`，也可用 `MOPHOTOS_SMOKE_DIST` 指向另一份新构建。浏览器夹具无法替代真实 Pixcall 的授权、建库、模型推理或地图服务验收。建议仅在测试资源库中做这些检查。
 
 [模块边界和验收清单](docs/architecture.md) · [源码许可](LICENSE) · [第三方许可](THIRD-PARTY-NOTICES.md)
