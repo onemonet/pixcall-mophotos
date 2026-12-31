@@ -505,38 +505,52 @@ export default function App(){
         setFaceModelDownload({model:settings.model,status:'ready'})
       }
       // No photo or database records are touched unless model loading succeeds.
-      await loadFaceModels(settings.model)
+      const {backend}=await loadFaceModels(settings.model)
+      setFaceStatus(backend)
       await withDatabase(async conn=>{
       const cache=await conn.faces.readScans(list.map(entry=>entry.id))
-      for(let i=0;i<list.length;i++){
-        controller.signal.throwIfAborted()
-        await ensureLibrary()
-        const entry=list[i],stamp=fingerprint(entry)
-        if(!faceIsFresh(cache[entry.id],stamp,modelKey)){
-          const source=urls(context,entry).original
-          try{
-            if(!source)throw new Error(t('noOriginal'))
-            if(entry.size>64*1024*1024)throw new Error(t('tooLarge'))
-            const response=await fetch(source,{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(60000)])})
-            if(!response.ok)throw new Error(t('readFailed')+' HTTP '+response.status)
-            const blob=await response.blob()
-            controller.signal.throwIfAborted()
-            if(blob.size>64*1024*1024)throw new Error(t('tooLarge'))
-            const result=await processFaceImage(blob,controller.signal,settings.model,settings.minDetectionThreshold)
-            controller.signal.throwIfAborted()
-            await conn.faces.saveScan(entry.id,stamp,modelKey,result)
-            analyzed++;detected+=result.length
-          }catch(error){
-            if(controller.signal.aborted)throw error
-            failed++
-            await conn.faces.saveScan(entry.id,stamp,modelKey,[],errorText(error))
-          }
-        }
-        setFaceCompleted(i+1)
+      // Pipeline: a few workers fetch/decode/infer concurrently so the
+      // backend is not idle between photos; DB writes stay serialized.
+      let next=0,completed=0
+      let saveQueue:Promise<unknown>=Promise.resolve()
+      const save=(entryId:string,stamp:string,result:Parameters<typeof conn.faces.saveScan>[3],error?:string)=>{
+        const saving=saveQueue.then(()=>conn.faces.saveScan(entryId,stamp,modelKey,result,error))
+        saveQueue=saving.catch(()=>{})
+        return saving
       }
+      const worker=async()=>{
+        while(next<list.length){
+          controller.signal.throwIfAborted()
+          await ensureLibrary()
+          const entry=list[next++],stamp=fingerprint(entry)
+          if(!faceIsFresh(cache[entry.id],stamp,modelKey)){
+            const source=urls(context,entry).original
+            try{
+              if(!source)throw new Error(t('noOriginal'))
+              if(entry.size>64*1024*1024)throw new Error(t('tooLarge'))
+              const response=await fetch(source,{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(60000)])})
+              if(!response.ok)throw new Error(t('readFailed')+' HTTP '+response.status)
+              const blob=await response.blob()
+              controller.signal.throwIfAborted()
+              if(blob.size>64*1024*1024)throw new Error(t('tooLarge'))
+              const result=await processFaceImage(blob,controller.signal,settings.model,settings.minDetectionThreshold)
+              controller.signal.throwIfAborted()
+              await save(entry.id,stamp,result)
+              analyzed++;detected+=result.length
+            }catch(error){
+              if(controller.signal.aborted)throw error
+              failed++
+              await save(entry.id,stamp,[],errorText(error))
+            }
+          }
+          completed++
+          setFaceCompleted(completed)
+        }
+      }
+      await Promise.all(Array.from({length:Math.min(3,list.length)},worker))
       })
       await refreshFaceData()
-      setFaceStatus(t('faceScanResult').replace('{photos}',String(analyzed))
+      setFaceStatus(backend+' · '+t('faceScanResult').replace('{photos}',String(analyzed))
         .replace('{faces}',String(detected)).replace('{failed}',String(failed)))
     }catch(error){
       setFaceStatus(controller.signal.aborted?t('cancelled'):errorText(error))

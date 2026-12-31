@@ -14,7 +14,7 @@ import {readCachedFaceModel,type FaceModelId,type FaceModelFile} from './modelAs
 
 const WASM_DIR='./wasm/'
 const INPUT_SIZE=640
-let modelPromise:Promise<{det:Ort.InferenceSession;rec:Ort.InferenceSession;ort:OrtModule}>|null=null
+let modelPromise:Promise<{det:Ort.InferenceSession;rec:Ort.InferenceSession;ort:OrtModule;backend:string}>|null=null
 let loadedModel:FaceModelId|null=null
 
 export function faceAssets(){
@@ -35,7 +35,7 @@ export async function releaseFaceModels(){await releaseCurrentModels()}
 export function faceModelKey(model:FaceModelId,detectionThreshold:number){
   return model+'_arcface_v2_det_'+detectionThreshold.toFixed(2)
 }
-export async function loadFaceModels(model:FaceModelId='buffalo_s'):Promise<{det:Ort.InferenceSession;rec:Ort.InferenceSession;ort:OrtModule}>{
+export async function loadFaceModels(model:FaceModelId='buffalo_s'):Promise<{det:Ort.InferenceSession;rec:Ort.InferenceSession;ort:OrtModule;backend:string}>{
   if(modelPromise&&loadedModel!==model)await releaseCurrentModels()
   if(!modelPromise){
     loadedModel=model
@@ -57,7 +57,7 @@ export async function loadFaceModels(model:FaceModelId='buffalo_s'):Promise<{det
         const det=await ort.InferenceSession.create(detBytes,options)
         try{
           const rec=await ort.InferenceSession.create(recBytes,options)
-          return {det,rec,ort}
+          return {det,rec,ort,backend:providers[0]==='webgpu'?'WebGPU':'WASM ×'+ort.env.wasm.numThreads}
         }catch(error){await det.release();throw error}
       }
       // Prefer GPU when the host WebView exposes a WebGPU adapter. The
