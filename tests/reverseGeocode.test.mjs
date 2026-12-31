@@ -75,3 +75,12 @@ test('structured place fields normalize municipalities for Explore grouping',()=
     address:'上海市浦东新区世纪大道',country:'中国',province:'上海市',city:'上海市',district:'浦东新区'
   })
 })
+
+test('Nominatim fallback parses overseas place names',async()=>{
+  const {parseNominatimPlace}=await import('../src/reverseGeocode.ts')
+  assert.deepEqual(parseNominatimPlace({display_name:'杉並區, 东京都, 日本',address:{city:'杉並區',country:'日本'}}),{
+    address:'杉並區, 东京都, 日本',country:'日本',province:'',city:'杉並區',district:''
+  })
+  assert.equal(parseNominatimPlace({address:{town:'Giverny',state:'诺曼底',country:'法国'}}).city,'Giverny')
+  assert.deepEqual(parseNominatimPlace({}),{address:'',country:'',province:'',city:'',district:''})
+})

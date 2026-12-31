@@ -171,6 +171,46 @@ export function requestReverseJsonp(url:string):Promise<AmapRestRegeoResponse>{
   })
 }
 
+
+// AMap reverse geocoding only covers China; overseas coordinates come back
+// empty. Fall back to OpenStreetMap Nominatim (WGS84, no key) so overseas
+// photos still get place names. Nominatim usage policy: max 1 request/sec.
+export type NominatimResponse={
+  display_name?:string
+  address?:{
+    city?:string;town?:string;village?:string;municipality?:string;county?:string
+    state?:string;province?:string;country?:string;suburb?:string;district?:string
+  }
+}
+export function parseNominatimPlace(result:NominatimResponse):ReversePlace{
+  const a=result?.address??{}
+  const city=(a.city||a.town||a.village||a.municipality||a.county||'').trim()
+  const province=(a.state||a.province||'').trim()
+  return {
+    address:typeof result?.display_name==='string'?result.display_name.trim():'',
+    country:(a.country||'').trim(),
+    province,
+    city:city||province,
+    district:(a.suburb||a.district||'').trim()
+  }
+}
+let nominatimChain:Promise<unknown>=Promise.resolve()
+let lastNominatimAt=0
+export function reversePlaceOsm(lat:number,lng:number,fetcher:typeof fetch=fetch):Promise<ReversePlace>{
+  const run=async():Promise<ReversePlace>=>{
+    const wait=Math.max(0,lastNominatimAt+1100-Date.now())
+    if(wait)await new Promise(r=>setTimeout(r,wait))
+    lastNominatimAt=Date.now()
+    const url=`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=10&accept-language=zh-CN`
+    const response=await fetcher(url,{headers:{Accept:'application/json'}})
+    if(!response.ok)throw new Error(`Nominatim ${response.status}`)
+    return parseNominatimPlace(await response.json() as NominatimResponse)
+  }
+  const result=nominatimChain.then(run,run)
+  nominatimChain=result.catch(()=>undefined)
+  return result
+}
+
 const placeSuccess=new Map<string,ReversePlace>()
 const placePending=new Map<string,Promise<ReversePlace>>()
 
@@ -188,7 +228,10 @@ export async function reversePlace(
   const promise=(async()=>{
     const data=await requestJson(buildRestReverseUrl(lat,lng,key))
     if(String(data?.status)!=='1')throw new Error(data?.info||data?.infocode||'AMap reverse geocode failed')
-    return parseRestReversePlace(data)
+    const place=parseRestReversePlace(data)
+    if(place.address||place.city||place.province||place.country)return place
+    // Overseas: AMap has no coverage, try OpenStreetMap instead.
+    try{return await reversePlaceOsm(lat,lng)}catch{return place}
   })()
   placePending.set(cacheKey,promise)
   try{
