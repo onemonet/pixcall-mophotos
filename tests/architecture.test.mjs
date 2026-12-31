@@ -42,6 +42,22 @@ test('release manifests and locale keys stay in sync',()=>{
     return copy
   }
   const manifest=json('manifest.json'), dev=json('manifest.dev.json'), pkg=json('package.json')
+  assert.equal(manifest.id,'pixcall-mophotos')
+  assert.equal(pkg.name,manifest.id)
+  assert.equal(manifest.author,'onemo')
+  for(const items of [manifest.contributes.commands,manifest.contributes.context_menus,manifest.contributes.app_menus]){
+    assert.ok(items.length>0)
+    assert.ok(items.every(item=>item.command==='mophotos.open'))
+  }
+  const lock=json('package-lock.json')
+  for(const metadata of [lock,lock.packages['']]){
+    assert.equal(metadata.name,pkg.name)
+    assert.equal(metadata.version,pkg.version)
+  }
+  for(const locale of ['en','zh-CN','zh-TW']){
+    const strings=json('l10n/'+locale+'.json')
+    for(const key of ['name','title','open'])assert.match(strings[key],/MoPhotos/)
+  }
   assert.equal(manifest.version,pkg.version)
   assert.deepEqual(normalize(dev),normalize(manifest))
   assert.equal(manifest.contributes.page.entry,'index.html')

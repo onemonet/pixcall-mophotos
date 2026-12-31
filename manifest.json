@@ -1,9 +1,9 @@
 {
-  "id": "pixcall-dodomap",
+  "id": "pixcall-mophotos",
   "name": "%name%",
   "description": "%description%",
-  "version": "0.9.0-beta.7",
-  "author": "Dodo",
+  "version": "0.9.0-beta.8",
+  "author": "onemo",
   "icon": "icons/icon.png",
   "minimum_core_version": "0.9.7",
   "permissions": {
@@ -20,7 +20,7 @@
   "contributes": {
     "commands": [
       {
-        "command": "dodomap.open",
+        "command": "mophotos.open",
         "title": "%open%",
         "kind": "window",
         "entry": "index.html",
@@ -41,11 +41,11 @@
     ],
     "context_menus": [
       {
-        "command": "dodomap.open",
+        "command": "mophotos.open",
         "location": "entry_list"
       },
       {
-        "command": "dodomap.open",
+        "command": "mophotos.open",
         "location": "folder_tree"
       }
     ],
@@ -54,7 +54,7 @@
     },
     "app_menus": [
       {
-        "command": "dodomap.open",
+        "command": "mophotos.open",
         "location": "file"
       }
     ]
