@@ -26,7 +26,7 @@ export function createCanvasPins(
   const pane=map.getPane('tilePane')
   if(!pane)throw new Error('Leaflet tile pane is not available')
   const canvas=document.createElement('canvas')
-  canvas.className='dodomap-pins-canvas'
+  canvas.className='mophotos-pins-canvas'
   canvas.style.position='absolute'
   canvas.style.pointerEvents='none'
   canvas.style.zIndex='200'

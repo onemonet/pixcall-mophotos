@@ -15,7 +15,7 @@ test('face schema creates multiple tables in a single Pixcall SQLite database',(
   const db=new DatabaseSync(':memory:')
   for(const stmt of faceSchema)db.exec(stmt)
   const tables=db.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all().map(x=>x.name)
-  assert.deepEqual(tables,['dodophotos_face_detections','dodophotos_face_persons','dodophotos_face_scans'])
+  assert.deepEqual(tables,['mophotos_face_detections','mophotos_face_persons','mophotos_face_scans'])
   db.close()
 })
 test('fingerprint and model version independently invalidate a face scan',()=>{
@@ -154,8 +154,8 @@ test('regroup clears anonymous auto groups but retains manually named persons',a
   const named=await store.addPerson('Alice')
   await store.resetUnnamedGroups()
   assert.equal((await store.listFacesForPhoto('photo'))[0].person_id,null)
-  assert.equal(db.prepare('SELECT count(*) c FROM dodophotos_face_persons WHERE person_id=?').get(automatic).c,0)
-  assert.equal(db.prepare('SELECT name FROM dodophotos_face_persons WHERE person_id=?').get(named).name,'Alice')
+  assert.equal(db.prepare('SELECT count(*) c FROM mophotos_face_persons WHERE person_id=?').get(automatic).c,0)
+  assert.equal(db.prepare('SELECT name FROM mophotos_face_persons WHERE person_id=?').get(named).name,'Alice')
   db.close()
 })
 
@@ -177,7 +177,7 @@ test('face regroup can roll back errors instead of erasing previous groups',asyn
  const conn={
   async run(sql,args=[]){
    if(['BEGIN IMMEDIATE','COMMIT','ROLLBACK'].includes(sql)){db.exec(sql);return {rowsAffected:0}}
-   if(fail && sql.startsWith('DELETE FROM dodophotos_face_persons WHERE TRIM'))throw Error('synthetic write error')
+   if(fail && sql.startsWith('DELETE FROM mophotos_face_persons WHERE TRIM'))throw Error('synthetic write error')
    const r=db.prepare(sql).run(...args)
    return {rowsAffected:r.changes}
   },
@@ -191,7 +191,7 @@ test('face regroup can roll back errors instead of erasing previous groups',asyn
  fail=true
  await assert.rejects(()=>store.regroup(0.58),/synthetic write/)
  assert.equal((await store.listFacesForPhoto('p'))[0].person_id,anonymous)
- assert.equal(db.prepare('SELECT COUNT(*) c FROM dodophotos_face_persons WHERE person_id=?').get(anonymous).c,1)
+ assert.equal(db.prepare('SELECT COUNT(*) c FROM mophotos_face_persons WHERE person_id=?').get(anonymous).c,1)
  db.close()
 })
 
@@ -262,7 +262,7 @@ test('manual merge transaction rolls back when target or source person no longer
   const first=await store.addPerson('first')
   const second=await store.addPerson('second')
   await assert.rejects(()=>store.mergePeopleMany(first,[second,'invalid-id']),/source person/)
-  const names=db.prepare('SELECT name FROM dodophotos_face_persons ORDER BY name').all().map(p=>p.name)
+  const names=db.prepare('SELECT name FROM mophotos_face_persons ORDER BY name').all().map(p=>p.name)
   assert.deepEqual(names,['first','second'])
   db.close()
 })

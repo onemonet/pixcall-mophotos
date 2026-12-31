@@ -5,7 +5,7 @@
  */
 const MEMORY_LIMIT=280
 const memory=new Map<string,string>()
-const DB_NAME='dodophotos-face-avatar-cache-v1'
+const DB_NAME='mophotos-face-avatar-cache-v1'
 const STORE_NAME='previews'
 let openPromise:Promise<IDBDatabase|null>|undefined
 const clearedLibraries=new Map<string,number>()

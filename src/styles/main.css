@@ -18,21 +18,21 @@ button:focus-visible{outline-offset:2px}
 
 /* Eagle-style bottom-edge reveal. The transparent hover zone stays over the
  * map, but the histogram catches mouse gestures only while revealed. */
-.dodomap-timeline-zone{
+.mophotos-timeline-zone{
  position:absolute;bottom:0;left:50%;transform:translateX(-50%);
  z-index:1085;width:min(820px,calc(100% - 44px));height:29px;overflow:visible;
 }
-.dodomap-timeline-handle{
+.mophotos-timeline-handle{
  position:absolute;left:50%;bottom:8px;transform:translateX(-50%);
  width:56px;height:4px;border-radius:999px;background:rgb(90 100 120 / .48);
 }
-.dodomap-timeline-zone.is-open .dodomap-timeline-handle{background:hsl(var(--heroui-primary))}
-.dodomap-timeline-shell{
+.mophotos-timeline-zone.is-open .mophotos-timeline-handle{background:hsl(var(--heroui-primary))}
+.mophotos-timeline-shell{
  position:absolute;left:0;right:0;bottom:19px;
  opacity:0;visibility:hidden;pointer-events:none;transform:translateY(8px);
  transition:opacity .15s ease,transform .15s ease,visibility .15s ease;
 }
-.dodomap-timeline-zone.is-open .dodomap-timeline-shell{
+.mophotos-timeline-zone.is-open .mophotos-timeline-shell{
  opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0);
 }
 

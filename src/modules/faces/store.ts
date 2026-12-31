@@ -3,7 +3,7 @@ import {faceSchema,type FaceScan,type FaceResult,type FaceRecord,type Person} fr
 import {suggestFaceGroups} from './grouping.ts'
 import {idBatches,withWriteTransaction} from '../../sqliteTransaction.ts'
 
-export const faceEntryTables=['dodophotos_face_detections','dodophotos_face_scans'] as const
+export const faceEntryTables=['mophotos_face_detections','mophotos_face_scans'] as const
 
 export async function initFaceSchema(connection:SqliteConnection){
   for(const sql of faceSchema)await connection.run(sql)
@@ -27,7 +27,7 @@ export class FaceStore {
     const scans:FaceScan[]=[]
     for(const batch of idBatches(ids)){
       scans.push(...await this.conn.query<FaceScan>(
-        `SELECT * FROM dodophotos_face_scans WHERE entry_id IN (${batch.placeholders})`,batch.ids))
+        `SELECT * FROM mophotos_face_scans WHERE entry_id IN (${batch.placeholders})`,batch.ids))
     }
     return Object.fromEntries(scans.map(scan=>[scan.entry_id,scan]))
   }
@@ -36,11 +36,11 @@ export class FaceStore {
     // Database connection is serialized by App.withDatabase. The transaction
     // prevents partially updated scans on a crash or I/O error.
     return withWriteTransaction(this.conn,async()=>{
-      const old=(await this.conn.query<FaceRecord>('SELECT * FROM dodophotos_face_detections WHERE entry_id=?',[entryId])).map(normalizeFaceRecord)
+      const old=(await this.conn.query<FaceRecord>('SELECT * FROM mophotos_face_detections WHERE entry_id=?',[entryId])).map(normalizeFaceRecord)
       // A failed retry must never erase previously verified person assignments.
       // Keep the old index until a complete successful replacement is ready.
       if(!error){
-        await this.conn.run('DELETE FROM dodophotos_face_detections WHERE entry_id=?',[entryId])
+        await this.conn.run('DELETE FROM mophotos_face_detections WHERE entry_id=?',[entryId])
         // Retain manually corrected identity assignments for the same face area.
         const usedOld=new Set<string>()
         for(let i=0;i<faces.length;i++){
@@ -54,7 +54,7 @@ export class FaceStore {
             usedOld.add(best.prev.face_id)
           }
           await this.conn.run(
-            `INSERT INTO dodophotos_face_detections (face_id,entry_id,face_index,x,y,width,height,confidence,embedding,model_key,person_id)
+            `INSERT INTO mophotos_face_detections (face_id,entry_id,face_index,x,y,width,height,confidence,embedding,model_key,person_id)
              VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
             [entryId+':'+i,entryId,i,face.x,face.y,face.width,face.height,
               face.confidence,face.embedding,modelKey,personId]
@@ -62,7 +62,7 @@ export class FaceStore {
         }
       }
       await this.conn.run(
-        `INSERT INTO dodophotos_face_scans (entry_id,fingerprint,model_key,status,face_count,error,scanned_at)
+        `INSERT INTO mophotos_face_scans (entry_id,fingerprint,model_key,status,face_count,error,scanned_at)
          VALUES (?,?,?,?,?,?,?) ON CONFLICT(entry_id) DO UPDATE SET
          fingerprint=excluded.fingerprint,model_key=excluded.model_key,status=excluded.status,
          face_count=excluded.face_count,error=excluded.error,scanned_at=excluded.scanned_at`,
@@ -71,36 +71,36 @@ export class FaceStore {
     })
   }
   async listFaces():Promise<FaceRecord[]>{
-    return (await this.conn.query<FaceRecord>('SELECT * FROM dodophotos_face_detections ORDER BY entry_id,face_index')).map(normalizeFaceRecord)
+    return (await this.conn.query<FaceRecord>('SELECT * FROM mophotos_face_detections ORDER BY entry_id,face_index')).map(normalizeFaceRecord)
   }
   async listFacesForPhoto(entryId:string):Promise<FaceRecord[]>{
-    return (await this.conn.query<FaceRecord>('SELECT * FROM dodophotos_face_detections WHERE entry_id=? ORDER BY face_index',[entryId])).map(normalizeFaceRecord)
+    return (await this.conn.query<FaceRecord>('SELECT * FROM mophotos_face_detections WHERE entry_id=? ORDER BY face_index',[entryId])).map(normalizeFaceRecord)
   }
   async listPeople():Promise<Person[]>{
     const rows=await this.conn.query<Person>(`SELECT p.person_id,p.name,p.created_at,COUNT(f.face_id) AS face_count,
-      MIN(f.entry_id) AS cover_entry_id FROM dodophotos_face_persons p
-      LEFT JOIN dodophotos_face_detections f ON f.person_id=p.person_id
+      MIN(f.entry_id) AS cover_entry_id FROM mophotos_face_persons p
+      LEFT JOIN mophotos_face_detections f ON f.person_id=p.person_id
       GROUP BY p.person_id,p.name,p.created_at HAVING COUNT(f.face_id)>0
       ORDER BY face_count DESC,p.name ASC`)
     return rows.map(person=>({...person,face_count:Number(person.face_count)}))
   }
   async addPerson(name=''):Promise<string>{
     const personId=crypto.randomUUID()
-    await this.conn.run('INSERT INTO dodophotos_face_persons (person_id,name,created_at) VALUES (?,?,?)',
+    await this.conn.run('INSERT INTO mophotos_face_persons (person_id,name,created_at) VALUES (?,?,?)',
       [personId,name,new Date().toISOString()])
     return personId
   }
   async renamePerson(personId:string,name:string){
-    await this.conn.run('UPDATE dodophotos_face_persons SET name=? WHERE person_id=?',[name.trim().slice(0,120),personId])
+    await this.conn.run('UPDATE mophotos_face_persons SET name=? WHERE person_id=?',[name.trim().slice(0,120),personId])
   }
   async assignFace(faceId:string,personId:string|null){
-    await this.conn.run('UPDATE dodophotos_face_detections SET person_id=? WHERE face_id=?',[personId,faceId])
+    await this.conn.run('UPDATE mophotos_face_detections SET person_id=? WHERE face_id=?',[personId,faceId])
   }
   async resetUnnamedGroups(){
     // Manual names are preserved; only anonymous automatic groups are cleared.
-    await this.conn.run(`UPDATE dodophotos_face_detections SET person_id=NULL
-      WHERE person_id IN (SELECT person_id FROM dodophotos_face_persons WHERE TRIM(name)='')`)
-    await this.conn.run(`DELETE FROM dodophotos_face_persons WHERE TRIM(name)=''`)
+    await this.conn.run(`UPDATE mophotos_face_detections SET person_id=NULL
+      WHERE person_id IN (SELECT person_id FROM mophotos_face_persons WHERE TRIM(name)='')`)
+    await this.conn.run(`DELETE FROM mophotos_face_persons WHERE TRIM(name)=''`)
   }
   async regroup(maxDistance=0.5,minFaceCount=3):Promise<number>{
     // Keep previous groups if clustering or SQLite writes fail midway.
@@ -126,13 +126,13 @@ export class FaceStore {
     const unique=[...new Set(sources)].filter(source=>source&&source!==destination)
     if(!destination||!unique.length)return 0
     return withWriteTransaction(this.conn,async()=>{
-      const target=await this.conn.query<Person>('SELECT * FROM dodophotos_face_persons WHERE person_id=?',[destination])
+      const target=await this.conn.query<Person>('SELECT * FROM mophotos_face_persons WHERE person_id=?',[destination])
       if(target.length!==1)throw new Error('Cannot merge: destination person no longer exists')
       for(const source of unique){
-        const row=await this.conn.query<Person>('SELECT * FROM dodophotos_face_persons WHERE person_id=?',[source])
+        const row=await this.conn.query<Person>('SELECT * FROM mophotos_face_persons WHERE person_id=?',[source])
         if(row.length!==1)throw new Error('Cannot merge: source person no longer exists')
-        await this.conn.run('UPDATE dodophotos_face_detections SET person_id=? WHERE person_id=?',[destination,source])
-        await this.conn.run('DELETE FROM dodophotos_face_persons WHERE person_id=?',[source])
+        await this.conn.run('UPDATE mophotos_face_detections SET person_id=? WHERE person_id=?',[destination,source])
+        await this.conn.run('DELETE FROM mophotos_face_persons WHERE person_id=?',[source])
       }
       return unique.length
     })
@@ -149,7 +149,7 @@ export class FaceStore {
   async clearAll():Promise<void>{
     await withWriteTransaction(this.conn,async()=>{
       for(const table of faceEntryTables)await this.conn.run(`DELETE FROM ${table}`)
-      await this.conn.run('DELETE FROM dodophotos_face_persons')
+      await this.conn.run('DELETE FROM mophotos_face_persons')
     })
   }
 }

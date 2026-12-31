@@ -109,10 +109,10 @@ export default function TimeTimeline({enabled,entries,rows,range,visibleCount,on
     if(hideRef.current)clearTimeout(hideRef.current)
     hideRef.current=setTimeout(()=>setOpen(false),140)
   }
-  return <div ref={zoneRef} className={'dodomap-timeline-zone '+(open?'is-open':'')} onMouseEnter={show} onMouseLeave={hide}
+  return <div ref={zoneRef} className={'mophotos-timeline-zone '+(open?'is-open':'')} onMouseEnter={show} onMouseLeave={hide}
     data-testid="timeline-hover-zone">
-    <div className="dodomap-timeline-handle" title={t('timelineHover')} aria-hidden="true"/>
-    <div className="dodomap-timeline-shell">
+    <div className="mophotos-timeline-handle" title={t('timelineHover')} aria-hidden="true"/>
+    <div className="mophotos-timeline-shell">
       <section className="rounded-xl border border-divider bg-content1/95 px-3 pb-2 pt-2 shadow-xl backdrop-blur-md"
         role="group" aria-label={t('timelineTitle')}>
         <div className="flex items-center justify-between gap-3 text-xs text-default-600">

@@ -1,8 +1,6 @@
-export const DB_NAME = 'custom-dodophotos.sqlite'
-export const LEGACY_DB_NAME = 'custom-dodomap.sqlite'
+export const DB_NAME = 'custom-mophotos.sqlite'
 export const DB_DIRECTORY = '.pixcall/database'
 export const DB_RELATIVE_PATH = `${DB_DIRECTORY}/${DB_NAME}`
-export const LEGACY_DB_RELATIVE_PATH = `${DB_DIRECTORY}/${LEGACY_DB_NAME}`
 export type FolderNode={id:string;parentId:string;name:string;inTrash:boolean}
 export function folderScope(folders:FolderNode[],id:string){
   const live=folders.filter(folder=>!folder.inTrash),children=new Map<string,string[]>()
@@ -84,7 +82,7 @@ export function normalizePath(path:string,windows:boolean) {
 export function fingerprint(entry:{contentHash:string|null;modification:string|null;size:number;updatedAt:string}) {
   return entry.contentHash || `${entry.modification || entry.updatedAt}:${entry.size}`
 }
-export const schema = `CREATE TABLE IF NOT EXISTS dodophotos_geo (
+export const schema = `CREATE TABLE IF NOT EXISTS mophotos_geo (
   entry_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, lat REAL, lng REAL,
   manual_lat REAL, manual_lng REAL, status TEXT NOT NULL, error TEXT NOT NULL DEFAULT '', scanned_at TEXT NOT NULL,
   camera_make TEXT NOT NULL DEFAULT '', camera_model TEXT NOT NULL DEFAULT '',
@@ -103,10 +101,10 @@ export const metadataColumns = {
 // A transient failure updates retry status, not the last known photo facts.
 // Different content may legitimately lack EXIF, so never carry data across a fingerprint change.
 const scanMetadataUpdates=['lat','lng','camera_make','camera_model','lens_model','taken_at'].map(field=>
-  `${field}=CASE WHEN excluded.status='error' AND dodophotos_geo.fingerprint=excluded.fingerprint
-    THEN dodophotos_geo.${field} ELSE excluded.${field} END`
+  `${field}=CASE WHEN excluded.status='error' AND mophotos_geo.fingerprint=excluded.fingerprint
+    THEN mophotos_geo.${field} ELSE excluded.${field} END`
 ).join(',\n ')
-export const upsert = `INSERT INTO dodophotos_geo
+export const upsert = `INSERT INTO mophotos_geo
  (entry_id,fingerprint,lat,lng,status,error,scanned_at,camera_make,camera_model,lens_model,taken_at,metadata_scanned)
  VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
  ON CONFLICT(entry_id) DO UPDATE SET

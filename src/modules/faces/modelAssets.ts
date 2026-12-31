@@ -38,7 +38,7 @@ export function faceModelFileUrl(source:FaceModelDownloadSource,model:FaceModelI
 }
 export type FaceModelDownloadProgress={file:number;files:number;name:FaceModelFile;loaded:number;total:number}
 
-const DB_NAME='dodophotos-face-models-v1'
+const DB_NAME='mophotos-face-models-v1'
 const STORE_NAME='onnx'
 let dbPromise:Promise<IDBDatabase>|null=null
 const downloads=new Map<FaceModelId,{promise:Promise<void>;signal?:AbortSignal}>()

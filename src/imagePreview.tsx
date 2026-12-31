@@ -200,7 +200,7 @@ export function openImagePreview(images:PreviewImage[],id:string):boolean{
   if(index<0)return false
   destroyActive()
   const host=document.createElement('div')
-  host.className='dodomap-image-preview'
+  host.className='mophotos-image-preview'
   document.body.appendChild(host)
   const root=createRoot(host)
   active={root,host}

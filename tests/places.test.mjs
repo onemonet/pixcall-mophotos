@@ -8,7 +8,7 @@ const photo=(id,date)=>({id,name:id+'.jpg',parentId:'f',isDeleted:false,isFolder
 test('nearby coordinates share a persistent place cache cell',()=>{
   assert.equal(placeCellKey(31.23041,121.47371),placeCellKey(31.231,121.474))
   assert.notEqual(placeCellKey(31.23041,121.47371),placeCellKey(31.24,121.48))
-  assert.match(placeSchema,/CREATE TABLE IF NOT EXISTS dodophotos_places/)
+  assert.match(placeSchema,/CREATE TABLE IF NOT EXISTS mophotos_places/)
 })
 test('Explore place groups use cached city and pick newest cover',()=>{
   const entries=[photo('old','2024-01-01'),photo('new','2025-01-01'),photo('other','2025-03-01')]

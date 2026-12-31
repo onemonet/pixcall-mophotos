@@ -2,8 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {registerHooks} from 'node:module'
-import {DB_DIRECTORY,DB_NAME,DB_RELATIVE_PATH,LEGACY_DB_NAME,LEGACY_DB_RELATIVE_PATH,fresh,schema} from '../src/core.ts'
-import {DatabaseConflict,databaseState,migrateLegacyTableNames} from '../src/databaseMigration.ts'
+import {DB_DIRECTORY,DB_NAME,DB_RELATIVE_PATH,fresh} from '../src/core.ts'
+import {DatabaseConflict,databaseState} from '../src/databaseMigration.ts'
 import {matchesLibraryPath} from '../src/libraryRoot.ts'
 import {findPermanentlyMissingIds} from '../src/scanCleanup.ts'
 
@@ -55,16 +55,8 @@ function fixture(t,files=[file(DB_NAME)]){
   sdk.sqlite={async open(handle,path){
     assert.equal(handle,dir)
     state.opens.push(path)
-    if(path===DB_RELATIVE_PATH)return conn
-    assert.equal(path,LEGACY_DB_RELATIVE_PATH)
-    return {
-      async run(sql){
-        assert.equal(sql,"VACUUM INTO 'E:\\Alice''s Photos\\.pixcall\\database\\"+DB_NAME+"'")
-        files.push(file(DB_NAME))
-        db.exec(schema.replace('dodophotos_geo','dodomap_geo'))
-      },
-      async close(){}
-    }
+    assert.equal(path,DB_RELATIVE_PATH)
+    return conn
   }}
   return {ctx,state,db,conn,async open(){await authorize(ctx);return (await connect(ctx)).connection}}
 }
@@ -138,24 +130,29 @@ test('new blank template is valid; a database created while choosing the ZIP is 
   await (await connect(ctx)).connection.close()
 })
 
-test('legacy snapshot is only imported once and preserves rollback database and sidecars',async t=>{
-  const legacyFiles=[LEGACY_DB_NAME,LEGACY_DB_NAME+'-wal',LEGACY_DB_NAME+'-shm'].map(name=>file(name))
-  const {ctx,state,open}=fixture(t,[...legacyFiles])
-  await (await open()).close()
+test('fresh installation ignores other databases and their sidecars without changing them',async t=>{
+  const other=['custom-other.sqlite','custom-other.sqlite-wal','custom-other.sqlite-shm'].map(name=>file(name))
+  const {ctx,state}=fixture(t,[...other])
+  await authorize(ctx)
+  await assert.rejects(connect(ctx),{code:'needBootstrap'})
+  assert.deepEqual(state.opens,[])
+  sdk.fs.showOpenDialog=async()=>({handles:[file('bootstrap.zip')]})
+  await bootstrap(ctx)
   await (await connect(ctx)).connection.close()
-  assert.deepEqual(state.opens,[LEGACY_DB_RELATIVE_PATH,DB_RELATIVE_PATH,DB_RELATIVE_PATH])
+  assert.deepEqual(state.opens,[DB_RELATIVE_PATH])
+  assert.deepEqual(state.writes.map(args=>args[3]),[DB_RELATIVE_PATH])
   assert.deepEqual(state.removals,[])
-  assert.deepEqual(state.files.slice(0,3),legacyFiles)
+  assert.deepEqual(state.files,[...other,file(DB_NAME,0)])
 })
 
-test('legacy name collisions and abandoned journals fail before unsafe initialization',async t=>{
-  const {open,state,db,conn}=fixture(t,[file(DB_NAME,0),file(LEGACY_DB_NAME)])
+test('directory collisions and abandoned journals fail before unsafe initialization',async t=>{
+  const {open,state}=fixture(t,[{name:DB_NAME,kind:'directory',size:0}])
   await assert.rejects(open(),/databaseConflict/)
   assert.deepEqual(state.opens,[])
-  assert.throws(()=>databaseState([file(DB_NAME+'-wal')],true),DatabaseConflict)
-  db.exec('CREATE TABLE dodomap_geo(a);CREATE TABLE dodophotos_geo(a);CREATE TABLE face_scans(a)')
-  await assert.rejects(migrateLegacyTableNames(conn),DatabaseConflict)
-  assert.equal(db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='face_scans'").get().n,1)
+  assert.deepEqual(state.writes,[])
+  for(const ext of ['-wal','-shm','-journal']){
+    assert.throws(()=>databaseState([file(DB_NAME.toUpperCase()+ext)],true),DatabaseConflict)
+  }
 })
 
 const good={entry_id:'photo',fingerprint:'v1',lat:31,lng:121,status:'ok',error:'',scanned_at:'earlier',
@@ -196,7 +193,7 @@ test('cross-index cleanup includes face-only records and rolls back a later batc
   await store.faces.saveScan('photo','v1','m',[box])
   await store.faces.saveScan('trash','v1','m',[box])
   await store.faces.saveScan('detection-only','v1','m',[box])
-  db.exec("DELETE FROM dodophotos_face_scans WHERE entry_id='detection-only'")
+  db.exec("DELETE FROM mophotos_face_scans WHERE entry_id='detection-only'")
   for(let i=0;i<201;i++)await store.faces.saveScan('scan-'+i,'v1','m',[])
   const tracked=await store.listTrackedIds()
   assert.equal(tracked.length,204)
@@ -205,7 +202,7 @@ test('cross-index cleanup includes face-only records and rolls back a later batc
     async getByIds(ids){return ids.includes('trash')?[{id:'trash',isDeleted:true}]:[]}
   },async()=>{})
   assert.equal(deletable.length,203)
-  db.exec("CREATE TRIGGER fail_last BEFORE DELETE ON dodophotos_face_scans WHEN OLD.entry_id='scan-99' BEGIN SELECT RAISE(ABORT,'write failed');END")
+  db.exec("CREATE TRIGGER fail_last BEFORE DELETE ON mophotos_face_scans WHEN OLD.entry_id='scan-99' BEGIN SELECT RAISE(ABORT,'write failed');END")
   await assert.rejects(store.deletePermanentlyMissing(deletable),/write failed/)
   assert.deepEqual(await store.listTrackedIds(),tracked)
   assert.equal((await store.readRows([{id:'photo'}])).photo.lat,31)
@@ -223,7 +220,7 @@ test('confirmed face reset is atomic and scoped to face tables',async t=>{
   await store.faces.saveScan('photo','v1','m',[box])
   const person=await store.faces.addPerson('Alice')
   await store.faces.assignFace('photo:0',person)
-  db.exec("CREATE TRIGGER fail_person BEFORE DELETE ON dodophotos_face_persons BEGIN SELECT RAISE(ABORT,'disk full');END")
+  db.exec("CREATE TRIGGER fail_person BEFORE DELETE ON mophotos_face_persons BEGIN SELECT RAISE(ABORT,'disk full');END")
   await assert.rejects(store.faces.clearAll(),/disk full/)
   assert.equal((await store.faces.listPeople()).length,1)
   assert.ok((await store.faces.readScans(['photo'])).photo)
@@ -231,7 +228,7 @@ test('confirmed face reset is atomic and scoped to face tables',async t=>{
   await store.faces.clearAll()
   await store.faces.clearAll()
   for(const table of ['detections','scans','persons']){
-    assert.equal(db.prepare('SELECT COUNT(*) n FROM dodophotos_face_'+table).get().n,0)
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM mophotos_face_'+table).get().n,0)
   }
   assert.equal((await store.readRows([{id:'photo'}])).photo.lat,31)
 })

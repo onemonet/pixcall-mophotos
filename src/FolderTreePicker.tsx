@@ -79,13 +79,13 @@ export default function FolderTreePicker({folders,selectedId,onSelect,onRefresh,
   function toggle(id:string){setExpanded(previous=>{const next=new Set(previous);if(next.has(id))next.delete(id);else next.add(id);return next})}
   return <div className="relative w-full min-w-0">
       <Button ref={triggerRef} data-testid="folder-tree-trigger" size="sm" variant="flat" isDisabled={isDisabled||!folders.length}
-        aria-expanded={open} aria-controls={open?'dodomap-folder-tree':undefined} onPress={()=>setOpen(previous=>!previous)}
+        aria-expanded={open} aria-controls={open?'mophotos-folder-tree':undefined} onPress={()=>setOpen(previous=>!previous)}
         className="h-8 w-full min-w-0 max-w-none justify-between gap-1 overflow-hidden px-2 font-normal" endContent={<ChevronDown size={14} className="shrink-0"/>}>
         <span className="inline-flex items-center gap-2 min-w-0 flex-1"><Folder size={15} className="shrink-0"/>
           <span className="truncate text-left" title={selectedLabel||t('chooseFolder')}>{selectedLabel|| (folders.length?t('chooseFolder'):t('noFolders'))}</span>
         </span>
       </Button>
-    {open&&createPortal(<div id="dodomap-folder-tree" ref={panelRef} role="region" aria-label={t('folder')}
+    {open&&createPortal(<div id="mophotos-folder-tree" ref={panelRef} role="region" aria-label={t('folder')}
       style={{position:'fixed',left:rect.left,top:rect.top,width:rect.width,maxHeight:rect.maxHeight,zIndex:2000}}
       className="flex flex-col overflow-hidden rounded-lg border border-divider bg-content1 shadow-xl">
       <div className="w-full min-w-0" data-testid="folder-tree-popup">

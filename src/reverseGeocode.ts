@@ -148,7 +148,7 @@ export function requestReverseJsonp(url:string):Promise<AmapRestRegeoResponse>{
   return new Promise((resolve,reject)=>{
     const parent=document.head||document.body
     if(!parent){reject(new Error('AMap JSONP unavailable'));return}
-    const callbackName=`__dodomapAmapRegeo${Date.now()}${Math.floor(Math.random()*100000)}`
+    const callbackName=`__mophotosAmapRegeo${Date.now()}${Math.floor(Math.random()*100000)}`
     const script=document.createElement('script')
     let settled=false
     const cleanup=()=>{
@@ -174,7 +174,7 @@ export function requestReverseJsonp(url:string):Promise<AmapRestRegeoResponse>{
 const placeSuccess=new Map<string,ReversePlace>()
 const placePending=new Map<string,Promise<ReversePlace>>()
 
-/** Same reverse-geocoding path as the Eagle DodoMap implementation:
+/** Same reverse-geocoding path as the Eagle plugin:
  * AMap REST v3 regeo over JSONP. Stored EXIF/manual coordinates are WGS84, so
  * convert them to GCJ-02 before sending longitude,latitude to AMap.
  */

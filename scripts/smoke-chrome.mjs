@@ -36,13 +36,13 @@ async function waitFor(find,description,child){
 
 export async function runChromeSmoke(options,work){
   const chrome=chromeBinary()
-  const root=mkdtempSync(join(tmpdir(),'dodophotos-smoke-')), profile=join(root,'chrome')
+  const root=mkdtempSync(join(tmpdir(),'mophotos-smoke-')), profile=join(root,'chrome')
   let preview,child,websocket
   try{
     const port=await freePort()
     const base='http://'+HOST+':'+port, url=base+(options.path??'/')
     const config=options.config?['--config',options.config]:[]
-    const out=options.config?join(root,'dist'):process.env.DODOPHOTOS_SMOKE_DIST
+    const out=options.config?join(root,'dist'):process.env.MOPHOTOS_SMOKE_DIST
     const output=out?['--outDir',out]:[]
     if(options.config){
       const built=spawnSync(process.execPath,[VITE,'build','--configLoader','runner',...config,...output],{encoding:'utf8',timeout:60000})

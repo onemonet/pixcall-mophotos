@@ -35,7 +35,7 @@ export function loadAmap({key,security}:MapCredential):Promise<unknown>{
   const promise=new Promise((resolve,reject)=>{
     // JS API 2.0 validates the security code at request time; it must be set first.
     scope._AMapSecurityConfig=security?{securityJsCode:security}:undefined
-    const callbackName=`__dodomapAmap${Date.now()}`
+    const callbackName=`__mophotosAmap${Date.now()}`
     const timer=setTimeout(()=>{cleanup();reject(new Error(t('mapFailed')))},12000)
     function cleanup(){clearTimeout(timer);delete scope[callbackName]}
     scope[callbackName]=()=>{cleanup();resolve(scope.AMap)}

@@ -1,11 +1,11 @@
 /**
- * Local face index lives in the EXISTING custom-dodophotos.sqlite, alongside GPS.
+ * Local face index lives in the EXISTING custom-mophotos.sqlite, alongside GPS.
  * All tables are namespaced and may be moved to a standalone plugin in future.
  * Embeddings are base64 float32 TEXT because Pixcall 0.2.1 SQL bridge accepts
  * scalar values, not SQLite BLOB parameters.
  */
 export const faceSchema=[
-  `CREATE TABLE IF NOT EXISTS dodophotos_face_scans (
+  `CREATE TABLE IF NOT EXISTS mophotos_face_scans (
     entry_id TEXT PRIMARY KEY,
     fingerprint TEXT NOT NULL,
     model_key TEXT NOT NULL,
@@ -14,12 +14,12 @@ export const faceSchema=[
     error TEXT NOT NULL DEFAULT '',
     scanned_at TEXT NOT NULL
   )`,
-  `CREATE TABLE IF NOT EXISTS dodophotos_face_persons (
+  `CREATE TABLE IF NOT EXISTS mophotos_face_persons (
     person_id TEXT PRIMARY KEY,
     name TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL
   )`,
-  `CREATE TABLE IF NOT EXISTS dodophotos_face_detections (
+  `CREATE TABLE IF NOT EXISTS mophotos_face_detections (
     face_id TEXT PRIMARY KEY,
     entry_id TEXT NOT NULL,
     face_index INTEGER NOT NULL,
@@ -28,11 +28,11 @@ export const faceSchema=[
     confidence REAL NOT NULL,
     embedding TEXT NOT NULL DEFAULT '',
     model_key TEXT NOT NULL,
-    person_id TEXT REFERENCES dodophotos_face_persons(person_id) ON DELETE SET NULL,
+    person_id TEXT REFERENCES mophotos_face_persons(person_id) ON DELETE SET NULL,
     UNIQUE(entry_id,face_index)
   )`,
-  `CREATE INDEX IF NOT EXISTS ix_dodophotos_face_detect_entry ON dodophotos_face_detections(entry_id)`,
-  `CREATE INDEX IF NOT EXISTS ix_dodophotos_face_detect_person ON dodophotos_face_detections(person_id)`
+  `CREATE INDEX IF NOT EXISTS ix_mophotos_face_detect_entry ON mophotos_face_detections(entry_id)`,
+  `CREATE INDEX IF NOT EXISTS ix_mophotos_face_detect_person ON mophotos_face_detections(person_id)`
 ] as const
 export type FaceScan={entry_id:string;fingerprint:string;model_key:string;status:'ok'|'error';face_count:number;error:string;scanned_at:string}
 export type FaceRecord={

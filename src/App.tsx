@@ -379,7 +379,7 @@ export default function App(){
         enabled:reverseGeocodingEnabled&&!!amapWebServiceKey.trim(),
         lookup:(lat,lng)=>reversePlace(lat,lng,amapWebServiceKey),
         signal,
-        onError:error=>console.warn('[DodoPhotos] place reverse geocode failed',error)
+        onError:error=>console.warn('[MoPhotos] place reverse geocode failed',error)
       })
       if(signal.aborted||!generated.length)return
       await withDatabase(async connection=>{
@@ -389,7 +389,7 @@ export default function App(){
         }
       })
       if(!signal.aborted)setPlaceRecords(previous=>({...previous,...Object.fromEntries(generated.map(item=>[item.cell_key,item]))}))
-    })().catch(error=>{if(!signal.aborted)console.warn('[DodoPhotos] place cache failed',error)}).finally(()=>{if(!signal.aborted)setPlacesLoading(false)})
+    })().catch(error=>{if(!signal.aborted)console.warn('[MoPhotos] place cache failed',error)}).finally(()=>{if(!signal.aborted)setPlacesLoading(false)})
     return()=>controller.abort()
   },[activeView,connected,entries,rows,reverseGeocodingEnabled,amapWebServiceKey])
 
@@ -662,7 +662,7 @@ export default function App(){
     void reverseAddress(addressTarget.lat,addressTarget.lng,amapWebServiceKey)
       .then(value=>{if(!cancelled)setPanelAddress(value||t('addressUnavailable'))})
       .catch(error=>{
-        console.warn('[DodoPhotos] reverse geocode failed',error)
+        console.warn('[MoPhotos] reverse geocode failed',error)
         if(!cancelled)setPanelAddress(t('addressUnavailable'))
       })
       .finally(()=>{if(!cancelled)setPanelAddressLoading(false)})
@@ -678,7 +678,7 @@ export default function App(){
     if(text.length<2||!amapWebServiceKey.trim()){setPlaceResults([]);return}
     setPlaceSearching(true)
     try{setPlaceResults(await searchPlaces(text,amapWebServiceKey))}
-    catch(error){console.warn('[DodoPhotos] place search failed',error);setPlaceResults([])}
+    catch(error){console.warn('[MoPhotos] place search failed',error);setPlaceResults([])}
     finally{setPlaceSearching(false)}
   }
   function gotoMapPlace(place:PlaceSearchResult){
@@ -700,7 +700,7 @@ export default function App(){
   useEffect(()=>{
     if(!settingsOpen&&!facesOpen)return
     function onEscape(event:KeyboardEvent){
-      if(event.key!=='Escape'||document.querySelector('#dodomap-folder-tree'))return
+      if(event.key!=='Escape'||document.querySelector('#mophotos-folder-tree'))return
       if(settingsOpen)setSettingsOpen(false)
       else if(facesOpen)setFacesOpen(false)
     }

@@ -31,7 +31,7 @@ export function requestPlaceJsonp(url:string):Promise<AmapTipsResponse>{
   return new Promise((resolve,reject)=>{
     const parent=document.head||document.body
     if(!parent){reject(new Error('AMap place search unavailable'));return}
-    const callbackName=`__dodomapAmapTips${Date.now()}${Math.floor(Math.random()*100000)}`
+    const callbackName=`__mophotosAmapTips${Date.now()}${Math.floor(Math.random()*100000)}`
     const script=document.createElement('script')
     let settled=false
     const cleanup=()=>{clearTimeout(timer);delete (window as unknown as Record<string,unknown>)[callbackName];script.remove()}

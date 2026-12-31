@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {buildPlaceSearchUrl,normalizePlaceTips,searchPlaces} from '../src/placeSearch.ts'
 
-test('place search builds the same AMap input-tips request used by Eagle DodoMap',()=>{
+test('place search builds the same AMap input-tips request used by the Eagle plugin',()=>{
   const url=new URL(buildPlaceSearchUrl('上海博物馆','web-key'))
   assert.equal(url.origin+url.pathname,'https://restapi.amap.com/v3/assistant/inputtips')
   assert.equal(url.searchParams.get('key'),'web-key')
