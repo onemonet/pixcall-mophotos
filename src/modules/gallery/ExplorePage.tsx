@@ -109,7 +109,7 @@ export default function ExplorePage({context,entries,rows,places,placesLoading,p
           {faceRecognitionEnabled&&people.length>1&&<Button size="sm" variant="light" endContent={<ChevronRight size={14}/>}
             onPress={()=>setView({kind:'people'})}>{t('galleryViewAll')}</Button>}
         </div>
-        {faceRecognitionEnabled&&people.length?<div className="flex w-full flex-nowrap gap-5 overflow-x-auto">
+        {faceRecognitionEnabled&&people.length?<div className="no-scrollbar flex w-full flex-nowrap gap-5 overflow-x-auto">
           {personCards(true)}
         </div>:<p className="rounded-xl bg-default-100 px-4 py-6 text-sm text-default-500">{t(faceRecognitionEnabled?'galleryPeopleEmpty':'galleryPeopleDisabled')}</p>}
       </section>
@@ -118,7 +118,7 @@ export default function ExplorePage({context,entries,rows,places,placesLoading,p
           <h2 className="text-sm font-semibold">{t('galleryPlaces')}</h2>
           {!!placesList.length&&<Button size="sm" variant="light" endContent={<ChevronRight size={14}/>} onPress={()=>setView({kind:'places'})}>{t('galleryViewAll')}</Button>}
         </div>
-        {placesList.length?<div className="flex w-full flex-nowrap gap-3 overflow-x-auto">
+        {placesList.length?<div className="no-scrollbar flex w-full flex-nowrap gap-3 overflow-x-auto">
           {placeCards(true)}
         </div>:<button type="button" onClick={()=>onOpenMap()} className="flex w-full max-w-[300px] items-center gap-4 rounded-xl bg-default-100 px-5 py-5 text-left hover:bg-default-200/70">
           <MapPin size={24} className="text-primary"/>
