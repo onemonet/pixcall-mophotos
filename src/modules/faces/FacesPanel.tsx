@@ -147,7 +147,6 @@ export default function FacesPanel(props:Props){
           </button>)}
         </div>
       </section>}
-      <p className="text-[11px] leading-5 text-default-400">{t('faceLocalHint')}</p>
     </div>
   </aside>
 }
