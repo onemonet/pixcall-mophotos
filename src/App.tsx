@@ -421,16 +421,30 @@ export default function App(){
     try{
       await ensureLibrary()
       await withDatabase(async connection=>{
-      for(let i=0;i<entries.length;i++){
-        controller.signal.throwIfAborted();await ensureLibrary()
-        const entry=entries[i]
-        if(force||!fresh(entry,rows[entry.id])||((entry.contentType==='image/jpeg'||/\.jpe?g$/i.test(entry.name))&&Number(rows[entry.id]?.metadata_scanned)!==1)){
-          const row=await scan(context,entry,controller.signal)
-          controller.signal.throwIfAborted();await ensureLibrary();const saved=await saveScan(connection,row)
-          setRows(previous=>({...previous,[entry.id]:{manual_lat:previous[entry.id]?.manual_lat??null,manual_lng:previous[entry.id]?.manual_lng??null,...saved}}))
+      // Fetching originals and parsing EXIF is the slow part, so run a
+      // small pool of workers; database writes stay serialized through
+      // a promise queue to avoid concurrent writes on one connection.
+      let next=0,completed=0
+      let saveQueue:Promise<unknown>=Promise.resolve()
+      const worker=async()=>{
+        while(next<entries.length){
+          controller.signal.throwIfAborted();await ensureLibrary()
+          const entry=entries[next++]
+          if(force||!fresh(entry,rows[entry.id])||((entry.contentType==='image/jpeg'||/\.jpe?g$/i.test(entry.name))&&Number(rows[entry.id]?.metadata_scanned)!==1)){
+            const row=await scan(context,entry,controller.signal)
+            controller.signal.throwIfAborted();await ensureLibrary()
+            const saving=saveQueue.then(async()=>{
+              const saved=await saveScan(connection,row)
+              setRows(previous=>({...previous,[entry.id]:{manual_lat:previous[entry.id]?.manual_lat??null,manual_lng:previous[entry.id]?.manual_lng??null,...saved}}))
+            })
+            saveQueue=saving.catch(()=>{})
+            await saving
+          }
+          completed++
+          setProgress(Math.round(completed/entries.length*100))
         }
-        setProgress(Math.round((i+1)/entries.length*100))
       }
+      await Promise.all(Array.from({length:Math.min(6,entries.length)},worker))
       })
       // Run garbage collection ONLY after a successful complete EXIF scan.
       // A selected folder is NOT a deletion authority: enumerate all library
