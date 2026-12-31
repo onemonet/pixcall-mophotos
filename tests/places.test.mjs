@@ -25,11 +25,11 @@ test('Explore place groups use cached city and pick newest cover',()=>{
   assert.deepEqual(groups.map(group=>[group.label,group.items.map(item=>item.id)]),[['上海市',['new','old']],['杭州市',['other']]])
 })
 
-test('reverse geocoding requires an explicit recorded preference',()=>{
-  for(const value of [null,undefined,'','false',true,'a-saved-map-key']){
-    assert.equal(reverseGeocodingOptedIn(value),false)
+test('reverse geocoding is on by default, off only when explicitly stored',()=>{
+  for(const value of [null,undefined,'','true']){
+    assert.equal(reverseGeocodingOptedIn(value),true)
   }
-  assert.equal(reverseGeocodingOptedIn('true'),true)
+  assert.equal(reverseGeocodingOptedIn('false'),false)
 })
 
 test('missing place lookup neither sends coordinates without opt-in nor writes cancelled work',async()=>{

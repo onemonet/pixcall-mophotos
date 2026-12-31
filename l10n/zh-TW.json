@@ -240,9 +240,9 @@
   "faceScopeStatistics": "目前範圍",
   "amapWebServiceKeyLabel": "高德地圖 Web 服務 Key",
   "amapWebServiceKeyHint": "用於搜尋地點和顯示照片所在位置。",
-  "addressNeedWebKey": "請設定 Web 服務 Key",
+  "addressNeedWebKey": "請先填寫高德 Key",
   "reverseGeocodeTitle": "顯示地點名稱",
-  "reverseGeocodeHint": "預設關閉。開啟後會將照片座標傳送給高德，用於查詢地點名稱。",
+  "reverseGeocodeHint": "開啟後會把照片座標傳給高德，換回地點名稱。",
   "authPromptTitle": "需要授權資源庫",
   "authPromptHint": "每次開啟插件都需要重新授權目前資源庫。",
   "filterConditions": "篩選條件",
@@ -250,7 +250,7 @@
   "filterAdvancedDetails": "更多篩選條件",
   "filterTime": "時間",
   "mapSearchPlaceholder": "搜尋地點",
-  "mapSearchUnavailable": "請先設定高德地圖 Web 服務 Key",
+  "mapSearchUnavailable": "請先填寫高德 Key",
   "mapSearching": "正在搜尋地點…",
   "scanSettingsHint": "掃描照片的位置和拍攝資訊。",
   "faceModelDownloadSource": "下載來源",
@@ -265,5 +265,7 @@
   "galleryPlaceCount": "個地點",
   "previewRotateLeft": "向左旋轉",
   "previewRotateRight": "向右旋轉",
-  "galleryPersonCount": "個人物"
+  "galleryPersonCount": "個人物",
+  "mapSourceLabel": "地圖來源",
+  "mapSourceAmap": "高德地圖"
 }

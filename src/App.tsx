@@ -41,6 +41,7 @@ const AMAP_KEY_STORAGE='amap.key.v1'
 const AMAP_SECURITY_STORAGE='amap.security.v1'
 const AMAP_WEB_SERVICE_KEY_STORAGE='amap.webServiceKey.v1'
 const REVERSE_GEOCODE_STORAGE='amap.reverseGeocode.enabled.v1'
+const MAP_SOURCE_STORAGE='map.source.v1'
 const AMAP_CONSOLE='https://console.amap.com/dev/key/app'
 type FaceModelDownloadState={model:FaceModelId;status:'downloading'|'ready'|'error';progress?:FaceModelDownloadProgress;error?:string}
 
@@ -62,9 +63,11 @@ export default function App(){
   // The AMap Web-JS key is the user's own credential and lives only in plugin storage.
   const [amapKey,setAmapKey]=useState(''),[keyDraft,setKeyDraft]=useState('')
   const [amapSecurity,setAmapSecurity]=useState(''),[secretDraft,setSecretDraft]=useState('')
-  const [amapWebServiceKey,setAmapWebServiceKey]=useState(''),[webServiceKeyDraft,setWebServiceKeyDraft]=useState('')
-  const [reverseGeocodingEnabled,setReverseGeocodingEnabled]=useState(false)
-  const [showAmapKey,setShowAmapKey]=useState(false),[showAmapSecurity,setShowAmapSecurity]=useState(false),[showWebServiceKey,setShowWebServiceKey]=useState(false)
+  const [amapWebServiceKey,setAmapWebServiceKey]=useState('')
+  const [reverseGeocodingEnabled,setReverseGeocodingEnabled]=useState(true)
+  const [mapSource,setMapSource]=useState<'amap'|'osm'>('amap')
+  const [showAmapKey,setShowAmapKey]=useState(false),[showAmapSecurity,setShowAmapSecurity]=useState(false)
+  const placeKey=amapWebServiceKey.trim()||amapKey
   // Panel visibility: the map is the canvas, everything else is an overlay.
   const [settingsOpen,setSettingsOpen]=useState(false),[listOpen,setListOpen]=useState(false)
   const [cluster,setCluster]=useState<Point[]|null>(null)
@@ -376,8 +379,8 @@ export default function App(){
       if(signal.aborted)return
       setPlaceRecords(cached)
       const generated=await lookupMissingPlaces(cells,cached,{
-        enabled:reverseGeocodingEnabled&&!!amapWebServiceKey.trim(),
-        lookup:(lat,lng)=>reversePlace(lat,lng,amapWebServiceKey),
+        enabled:mapSource==='amap'&&reverseGeocodingEnabled&&!!placeKey.trim(),
+        lookup:(lat,lng)=>reversePlace(lat,lng,placeKey),
         signal,
         onError:error=>console.warn('[MoPhotos] place reverse geocode failed',error)
       })
@@ -391,7 +394,7 @@ export default function App(){
       if(!signal.aborted)setPlaceRecords(previous=>({...previous,...Object.fromEntries(generated.map(item=>[item.cell_key,item]))}))
     })().catch(error=>{if(!signal.aborted)console.warn('[MoPhotos] place cache failed',error)}).finally(()=>{if(!signal.aborted)setPlacesLoading(false)})
     return()=>controller.abort()
-  },[activeView,connected,entries,rows,reverseGeocodingEnabled,amapWebServiceKey])
+  },[activeView,connected,entries,rows,reverseGeocodingEnabled,placeKey,mapSource])
 
   async function loadFolder(id:string){
     if(closing.current||!context||scanning||faceRunning||(busy&&!!db.current))return
@@ -628,11 +631,13 @@ export default function App(){
       pixcall.storage.get(AMAP_KEY_STORAGE).catch(()=>null),
       pixcall.storage.get(AMAP_SECURITY_STORAGE).catch(()=>null),
       pixcall.storage.get(AMAP_WEB_SERVICE_KEY_STORAGE).catch(()=>null),
-      pixcall.storage.get(REVERSE_GEOCODE_STORAGE).catch(()=>null)
-    ]).then(([key,security,webServiceKey,reverseEnabled])=>{
+      pixcall.storage.get(REVERSE_GEOCODE_STORAGE).catch(()=>null),
+      pixcall.storage.get(MAP_SOURCE_STORAGE).catch(()=>null)
+    ]).then(([key,security,webServiceKey,reverseEnabled,source])=>{
+      if(source==='osm'||source==='amap')setMapSource(source)
       if(key){setAmapKey(key);setKeyDraft(key)}
       if(security){setAmapSecurity(security);setSecretDraft(security)}
-      if(webServiceKey){setAmapWebServiceKey(webServiceKey);setWebServiceKeyDraft(webServiceKey)}
+      if(webServiceKey)setAmapWebServiceKey(webServiceKey)
       setReverseGeocodingEnabled(reverseGeocodingOptedIn(reverseEnabled))
     })
   },[])
@@ -647,21 +652,22 @@ export default function App(){
     if(!enabled){setPanelAddress('');setPanelAddressLoading(false)}
     void pixcall.storage.set(REVERSE_GEOCODE_STORAGE,String(enabled)).catch(error=>setMessage(errorText(error)))
   }
+  function changeMapSource(source:'amap'|'osm'){
+    setMapSource(source)
+    void pixcall.storage.set(MAP_SOURCE_STORAGE,source).catch(error=>setMessage(errorText(error)))
+  }
   function commitAmapDrafts(){
-    if(keyDraft.trim()&&(keyDraft.trim()!==amapKey||secretDraft.trim()!==amapSecurity||webServiceKeyDraft.trim()!==amapWebServiceKey))void saveAmapKey(true)
+    if(keyDraft.trim()&&(keyDraft.trim()!==amapKey||secretDraft.trim()!==amapSecurity))void saveAmapKey(true)
   }
   async function saveAmapKey(silent=false){
     const value=keyDraft.trim()
-    const webServiceValue=webServiceKeyDraft.trim()
     if(!value){setMessage(t('amapKeyRequired'));return}
     try{
       await pixcall.storage.set(AMAP_KEY_STORAGE,value)
       // JS API 2.0 refuses to render without the matching security code.
       if(secretDraft.trim())await pixcall.storage.set(AMAP_SECURITY_STORAGE,secretDraft.trim())
       else await pixcall.storage.delete(AMAP_SECURITY_STORAGE).catch(()=>{})
-      if(webServiceValue)await pixcall.storage.set(AMAP_WEB_SERVICE_KEY_STORAGE,webServiceValue)
-      else await pixcall.storage.delete(AMAP_WEB_SERVICE_KEY_STORAGE).catch(()=>{})
-      setAmapKey(value);setAmapSecurity(secretDraft.trim());setAmapWebServiceKey(webServiceValue)
+      setAmapKey(value);setAmapSecurity(secretDraft.trim())
       if(!silent)setMessage(t('amapKeySaved'))
     }catch(e){setMessage(errorText(e))}
   }
@@ -683,11 +689,11 @@ export default function App(){
   },[selected,cluster,points])
   useEffect(()=>{
     let cancelled=false
-    if(!listOpen||!addressTarget||!reverseGeocodingEnabled){setPanelAddress('');setPanelAddressLoading(false);return}
-    if(!amapWebServiceKey.trim()){setPanelAddress(t('addressNeedWebKey'));setPanelAddressLoading(false);return}
+    if(!listOpen||!addressTarget||mapSource!=='amap'||!reverseGeocodingEnabled){setPanelAddress('');setPanelAddressLoading(false);return}
+    if(!placeKey.trim()){setPanelAddress(t('addressNeedWebKey'));setPanelAddressLoading(false);return}
     setPanelAddress('')
     setPanelAddressLoading(true)
-    void reverseAddress(addressTarget.lat,addressTarget.lng,amapWebServiceKey)
+    void reverseAddress(addressTarget.lat,addressTarget.lng,placeKey)
       .then(value=>{if(!cancelled)setPanelAddress(value||t('addressUnavailable'))})
       .catch(error=>{
         console.warn('[MoPhotos] reverse geocode failed',error)
@@ -695,7 +701,7 @@ export default function App(){
       })
       .finally(()=>{if(!cancelled)setPanelAddressLoading(false)})
     return()=>{cancelled=true}
-  },[listOpen,addressTarget,amapWebServiceKey,reverseGeocodingEnabled])
+  },[listOpen,addressTarget,placeKey,reverseGeocodingEnabled,mapSource])
   const panelAddressLabel=panelAddressLoading?t('addressLoading'):panelAddress
   function focusPhoto(id:string){
     setSelected(id)
@@ -703,9 +709,9 @@ export default function App(){
   }
   async function searchMapPlaces(keyword:string){
     const text=keyword.trim()
-    if(text.length<2||!amapWebServiceKey.trim()){setPlaceResults([]);return}
+    if(text.length<2||!placeKey.trim()){setPlaceResults([]);return}
     setPlaceSearching(true)
-    try{setPlaceResults(await searchPlaces(text,amapWebServiceKey))}
+    try{setPlaceResults(await searchPlaces(text,placeKey))}
     catch(error){console.warn('[MoPhotos] place search failed',error);setPlaceResults([])}
     finally{setPlaceSearching(false)}
   }
@@ -770,12 +776,12 @@ export default function App(){
           onOpenMap={personId=>{setPersonFilter(personId??null);setActiveView('map');setFacesOpen(false)}}
           onManageFaces={openPeople}/>}
         <div className={activeView==='map'?'absolute inset-0':'hidden'}>
-      <PhotoMap points={points} selected={selected} focusRequest={mapFocus} placeFocus={placeFocus} onSelect={id=>focusPhoto(id)} onCluster={items=>{if(items.length>1)setSelected('');setCluster(items);setListOpen(true)}} credential={{key:amapKey,security:amapSecurity}}/>
+      <PhotoMap points={points} selected={selected} focusRequest={mapFocus} placeFocus={placeFocus} onSelect={id=>focusPhoto(id)} onCluster={items=>{if(items.length>1)setSelected('');setCluster(items);setListOpen(true)}} credential={{key:amapKey,security:amapSecurity}} source={mapSource}/>
 
       {/* Place search + photo filters. Coordinate scanning lives in Settings. */}
       <div className="absolute left-3 top-3 z-[1050]">
         <MapFilterToolbar facets={facets} filters={filters} disabled={!entries.length}
-          placeSearchEnabled={!!amapWebServiceKey.trim()} placeSearching={placeSearching} placeResults={placeResults}
+          placeSearchEnabled={mapSource==='amap'&&!!placeKey.trim()} placeSearching={placeSearching} placeResults={placeResults}
           onPlaceSearch={searchMapPlaces} onPlaceSelect={gotoMapPlace}
           timelineEnabled={timelineEnabled} timelineActive={!!timeRange} onTimelineEnabledChange={toggleTimeline}
           metadataPending={metadataPending} onToggle={toggleFacet} onClear={clearFilters}/>
@@ -872,6 +878,14 @@ export default function App(){
             <SettingsSection title={t('sectionMap')}>
               <div className="w-full space-y-3">
                 <div className="w-full space-y-1">
+                  <p className="text-sm font-medium text-default-700">{t('mapSourceLabel')}</p>
+                  <div className="flex gap-2" role="group" aria-label={t('mapSourceLabel')}>
+                    <Button size="sm" variant={mapSource==='amap'?'solid':'flat'} color={mapSource==='amap'?'primary':'default'} onPress={()=>changeMapSource('amap')}>{t('mapSourceAmap')}</Button>
+                    <Button size="sm" variant={mapSource==='osm'?'solid':'flat'} color={mapSource==='osm'?'primary':'default'} onPress={()=>changeMapSource('osm')}>OpenStreetMap</Button>
+                  </div>
+                </div>
+                {mapSource==='amap'&&<>
+                <div className="w-full space-y-1">
                   <div className="flex w-full items-center justify-between">
                     <label htmlFor="amap-js-key" className="text-sm font-medium text-default-700">{t('amapKeyPlaceholder')}</label>
                     <Button type="button" size="sm" variant="light" className="h-6 min-w-0 px-1 text-xs text-primary" onPress={()=>void pixcall.shell.openExternal(AMAP_CONSOLE)}>{t('amapKeyGet')}</Button>
@@ -892,13 +906,8 @@ export default function App(){
                     </div>
                     <Switch size="sm" isSelected={reverseGeocodingEnabled} aria-label={t('reverseGeocodeTitle')} onValueChange={changeReverseGeocoding}/>
                   </div>
-                  {reverseGeocodingEnabled&&<div className="space-y-1">
-                    <label htmlFor="amap-web-service-key" className="text-sm font-medium text-default-700">{t('amapWebServiceKeyLabel')}</label>
-                    <Input id="amap-web-service-key" className="w-full" size="sm" type={showWebServiceKey?'text':'password'} aria-label={t('amapWebServiceKeyLabel')} value={webServiceKeyDraft} onValueChange={setWebServiceKeyDraft} onBlur={commitAmapDrafts} autoComplete="new-password" endContent={<Button type="button" isIconOnly size="sm" variant="light" aria-label={t(showWebServiceKey?'hideSecret':'showSecret')} onPress={()=>setShowWebServiceKey(value=>!value)}>{showWebServiceKey?<EyeOff size={15}/>:<Eye size={15}/>}</Button>}/>
-                    <p className="text-xs leading-5 text-default-500">{t('amapWebServiceKeyHint')}</p>
-                  </div>}
                 </div>
-
+                </>}
               </div>
             </SettingsSection>
             <SettingsSection title={t('faceSettingsTitle')} spacious>

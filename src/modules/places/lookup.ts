@@ -4,9 +4,9 @@ import type {ReversePlace} from '../../reverseGeocode.ts'
 type Point={lat:number;lng:number}
 const CONCURRENT_LOOKUPS=3
 
-// A stored Web Service key is not consent to send photo coordinates.
+// Place names are on by default; only an explicit stored opt-out disables.
 export function reverseGeocodingOptedIn(value:unknown):boolean{
-  return value==='true'
+  return value!=='false'
 }
 
 export async function lookupMissingPlaces(

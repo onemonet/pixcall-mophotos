@@ -240,9 +240,9 @@
   "faceScopeStatistics": "Selected scope",
   "amapWebServiceKeyLabel": "AMap Web Service Key",
   "amapWebServiceKeyHint": "Used to search places and show photo locations.",
-  "addressNeedWebKey": "Configure a Web Service Key",
+  "addressNeedWebKey": "Enter your Amap key first",
   "reverseGeocodeTitle": "Show place names",
-  "reverseGeocodeHint": "Off by default. When enabled, photo coordinates are sent to AMap to look up place names.",
+  "reverseGeocodeHint": "Sends photo coordinates to Amap to look up place names.",
   "authPromptTitle": "Library authorization required",
   "authPromptHint": "The current library needs authorization each time the plugin opens.",
   "filterConditions": "Filters",
@@ -250,7 +250,7 @@
   "filterAdvancedDetails": "More filters",
   "filterTime": "Time",
   "mapSearchPlaceholder": "Search places",
-  "mapSearchUnavailable": "Configure an AMap Web Service Key first",
+  "mapSearchUnavailable": "Enter your Amap key first",
   "mapSearching": "Searching places…",
   "scanSettingsHint": "Scan photo locations and camera details.",
   "faceModelDownloadSource": "Download source",
@@ -265,5 +265,7 @@
   "galleryPlaceCount": "places",
   "previewRotateLeft": "Rotate left",
   "previewRotateRight": "Rotate right",
-  "galleryPersonCount": "people"
+  "galleryPersonCount": "people",
+  "mapSourceLabel": "Map source",
+  "mapSourceAmap": "Amap"
 }

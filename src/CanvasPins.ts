@@ -21,7 +21,8 @@ const pinSize=(count:number)=>count>1?GROUP_SIZE:SINGLE_SIZE
 export function createCanvasPins(
   map:L.Map,
   onSelect:(id:string)=>void,
-  onGroup:(items:CanvasPoint[])=>void
+  onGroup:(items:CanvasPoint[])=>void,
+  convertToGcj02=true
 ){
   const pane=map.getPane('tilePane')
   if(!pane)throw new Error('Leaflet tile pane is not available')
@@ -185,6 +186,7 @@ export function createCanvasPins(
     if(clusteredRevision!==dataRevision||clusteredZoom!==zoom){
       const originals=new Map(points.map(point=>[point.id,point]))
       geoGroups=clusterMapPoints(points.map(point=>{
+        if(!convertToGcj02)return point
         const [lat,lng]=wgs84ToGcj02(point.lat,point.lng)
         return {...point,lat,lng}
       }),zoom).map(group=>({

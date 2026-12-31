@@ -15,7 +15,8 @@ type MapViewProps={
   points:Point[];selected:string;focusRequest:MapFocusRequest;placeFocus:MapPlaceFocus
   onSelect:(id:string)=>void;onCluster:(items:Point[])=>void
 }
-type MapProps=MapViewProps&{credential:MapCredential}
+export type MapSource='amap'|'osm'
+type MapProps=MapViewProps&{credential:MapCredential;source:MapSource}
 const PHOTO_FOCUS_ZOOM=15
 const PLACE_FOCUS_ZOOM=14
 const AMAP_SRC='https://webapi.amap.com/maps'
@@ -66,7 +67,7 @@ function whenSized(element:HTMLElement,run:()=>void){
  * Unlike AMap.Marker(content: HTMLElement), they cannot rubber-band behind
  * the vector basemap during rapid mouse movements.
  */
-function AmapView({points,selected,focusRequest,placeFocus,onSelect,onCluster,credential,onFail}:MapProps&{
+function AmapView({points,selected,focusRequest,placeFocus,onSelect,onCluster,credential,onFail}:Omit<MapProps,'source'>&{
   onFail:(reason:string)=>void
 }){
   const element=useRef<HTMLDivElement>(null)
@@ -161,8 +162,8 @@ function AmapView({points,selected,focusRequest,placeFocus,onSelect,onCluster,cr
 
 /** Leaflet uses a single buffered Canvas texture inside the raster tile pane.
  * It is never repainted while dragging: Leaflet moves it with the tile layer. */
-function TileView({points,selected,focusRequest,placeFocus,onSelect,onCluster,onStatus}:MapViewProps&{
-  onStatus:(note:string)=>void
+function TileView({points,selected,focusRequest,placeFocus,onSelect,onCluster,onStatus,source}:MapViewProps&{
+  onStatus:(note:string)=>void;source:MapSource
 }){
   const element=useRef<HTMLDivElement>(null)
   const map=useRef<L.Map|null>(null)
@@ -182,13 +183,17 @@ function TileView({points,selected,focusRequest,placeFocus,onSelect,onCluster,on
       instance=created
       map.current=created
       L.control.zoom({position:'bottomleft'}).addTo(created)
-      const tiles=L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}',{
-        subdomains:['1','2','3','4'],maxZoom:18,attribution:'&copy; 高德地图',updateWhenIdle:true
-      }).addTo(created)
+      const tiles=source==='osm'
+        ?L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+          maxZoom:19,attribution:'&copy; OpenStreetMap contributors',updateWhenIdle:true
+        }).addTo(created)
+        :L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}',{
+          subdomains:['1','2','3','4'],maxZoom:18,attribution:'&copy; 高德地图',updateWhenIdle:true
+        }).addTo(created)
       let loaded=0,failed=0
       tiles.on('tileload',()=>{loaded++;if(loaded===1)onStatus('')})
       tiles.on('tileerror',()=>{failed++;if(!loaded)onStatus(t('mapTilesEmpty')+' · '+failed)})
-      overlay.current=createCanvasPins(created,id=>select.current(id),items=>cluster.current(items))
+      overlay.current=createCanvasPins(created,id=>select.current(id),items=>cluster.current(items),source==='amap')
       setReady(true)
       created.invalidateSize({animate:false,pan:false})
       resize=new ResizeObserver(()=>created.invalidateSize({animate:false,pan:false}))
@@ -214,7 +219,7 @@ function TileView({points,selected,focusRequest,placeFocus,onSelect,onCluster,on
     const instance=map.current
     const point=pointsRef.current.find(item=>item.id===focusRequest.id)
     if(!instance||!point)return
-    const [lat,lng]=wgs84ToGcj02(point.lat,point.lng)
+    const [lat,lng]=source==='amap'?wgs84ToGcj02(point.lat,point.lng):[point.lat,point.lng]
     instance.setView([lat,lng],Math.max(PHOTO_FOCUS_ZOOM,instance.getZoom()),{animate:false})
   },[focusRequest.nonce,ready])
   useEffect(()=>{
@@ -226,17 +231,17 @@ function TileView({points,selected,focusRequest,placeFocus,onSelect,onCluster,on
   return <div ref={element} className="map-surface" style={{position:'absolute',inset:0}} role="region" aria-label={t('title')}/>
 }
 
-export default function PhotoMap({credential,...view}:MapProps) {
+export default function PhotoMap({credential,source,...view}:MapProps) {
   const [amapFailed,setAmapFailed]=useState(false)
   const [failReason,setFailReason]=useState('')
   const [tileStatus,setTileStatus]=useState('')
-  useEffect(()=>{setAmapFailed(false);setFailReason('');setTileStatus('')},[credential.key,credential.security])
+  useEffect(()=>{setAmapFailed(false);setFailReason('');setTileStatus('')},[credential.key,credential.security,source])
   const warning=tileStatus||failReason
-  const useAmap=mapMode(credential.key,amapFailed)==='vector'
+  const useAmap=source==='amap'&&mapMode(credential.key,amapFailed)==='vector'
   return <>
     {useAmap
       ?<AmapView {...view} credential={credential} onFail={reason=>{setFailReason(reason);setAmapFailed(true)}}/>
-      :<TileView {...view} onStatus={setTileStatus}/>}
+       :<TileView key={source} {...view} source={source} onStatus={setTileStatus}/>}
     {!!warning&&<p role="status" className="absolute bottom-2 left-2 z-[600] max-w-[70%] truncate rounded bg-warning-50 px-2 py-1 text-[11px] text-warning-700 shadow-sm pointer-events-none">{warning}</p>}
   </>
 }
