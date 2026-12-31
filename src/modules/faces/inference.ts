@@ -5,7 +5,7 @@
  *
  * Model weights and embeddings are never stored in Pixcall's photo library.
  */
-import * as ort from 'onnxruntime-web/wasm'
+import * as ort from 'onnxruntime-web/webgpu'
 import {decodeScrfd} from './detectorMath.ts'
 import {arcFaceTransform} from './alignment.ts'
 import type {FaceResult} from './schema.ts'
@@ -41,17 +41,38 @@ export async function loadFaceModels(model:FaceModelId='buffalo_s'):Promise<{det
     modelPromise=(async()=>{
       const assets=faceAssets()
       ort.env.wasm.wasmPaths=assets.wasm
-      ort.env.wasm.numThreads=1 // As in pixcall-ai-eraser: CSP may disable SharedArrayBuffer.
+      // Multi-threaded WASM needs SharedArrayBuffer, which the host CSP
+      // may disable; only enable it when the page is cross-origin isolated.
+      // Half the logical cores, capped at 8: leaves headroom for the UI
+      // and host app, and operator parallelism saturates beyond that.
+      ort.env.wasm.numThreads=globalThis.crossOriginIsolated
+        ? Math.max(1,Math.min(8,Math.floor((navigator.hardwareConcurrency||2)/2)))
+        : 1
       ort.env.wasm.proxy=false
       const [detBytes,recBytes]=await Promise.all([
         modelBytes(model,'detection'),modelBytes(model,'recognition')
       ])
-      const options:ort.InferenceSession.SessionOptions={executionProviders:['wasm'],graphOptimizationLevel:'all'}
-      const det=await ort.InferenceSession.create(detBytes,options)
-      try{
-        const rec=await ort.InferenceSession.create(recBytes,options)
-        return {det,rec}
-      }catch(error){await det.release();throw error}
+      const create=async(providers:string[])=>{
+        const options:ort.InferenceSession.SessionOptions={executionProviders:providers,graphOptimizationLevel:'all'}
+        const det=await ort.InferenceSession.create(detBytes,options)
+        try{
+          const rec=await ort.InferenceSession.create(recBytes,options)
+          return {det,rec}
+        }catch(error){await det.release();throw error}
+      }
+      // Prefer GPU when the host WebView exposes WebGPU; fall back to
+      // CPU WASM if adapter/session creation fails for any reason.
+      if('gpu' in navigator){
+        try{
+          const sessions=await create(['webgpu'])
+          console.info('[MoPhotos] face inference backend: webgpu')
+          return sessions
+        }catch(error){
+          console.info('[MoPhotos] WebGPU unavailable, falling back to wasm',error)
+        }
+      }
+      console.info('[MoPhotos] face inference backend: wasm threads='+ort.env.wasm.numThreads)
+      return create(['wasm'])
     })().catch(error=>{if(loadedModel===model){modelPromise=null;loadedModel=null}throw error})
   }
   return modelPromise
