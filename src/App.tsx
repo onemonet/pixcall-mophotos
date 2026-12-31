@@ -780,7 +780,7 @@ export default function App(){
 
   return <main className="h-dvh w-full flex flex-col overflow-hidden bg-background text-foreground">
     <header className="app-drag flex h-11 shrink-0 items-center gap-2 border-b border-divider px-3">
-      <span className="flex-1 truncate text-xs text-default-500">{t('title')}</span>
+      <img src="./icons/icon.png" alt="" className="size-6 shrink-0 rounded-md object-contain"/><span className="flex-1 truncate text-xs font-medium text-default-600">{t('title')}</span>
       <ActionTooltip label={t('close')}><Button size="sm" isIconOnly variant="light" className="app-no-drag" aria-label={t('close')} isLoading={isClosing} isDisabled={dbChecking||authorizing||isClosing} onPress={()=>void closePlugin()}><X size={16}/></Button></ActionTooltip>
     </header>
     <div className="relative flex min-h-0 flex-1">
