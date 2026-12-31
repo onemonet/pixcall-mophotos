@@ -5,7 +5,8 @@
  *
  * Model weights and embeddings are never stored in Pixcall's photo library.
  */
-import * as ort from 'onnxruntime-web/webgpu'
+import type * as Ort from 'onnxruntime-web/webgpu'
+type OrtModule=typeof Ort
 import {decodeScrfd} from './detectorMath.ts'
 import {arcFaceTransform} from './alignment.ts'
 import type {FaceResult} from './schema.ts'
@@ -13,7 +14,7 @@ import {readCachedFaceModel,type FaceModelId,type FaceModelFile} from './modelAs
 
 const WASM_DIR='./wasm/'
 const INPUT_SIZE=640
-let modelPromise:Promise<{det:ort.InferenceSession;rec:ort.InferenceSession}>|null=null
+let modelPromise:Promise<{det:Ort.InferenceSession;rec:Ort.InferenceSession;ort:OrtModule}>|null=null
 let loadedModel:FaceModelId|null=null
 
 export function faceAssets(){
@@ -34,50 +35,58 @@ export async function releaseFaceModels(){await releaseCurrentModels()}
 export function faceModelKey(model:FaceModelId,detectionThreshold:number){
   return model+'_arcface_v2_det_'+detectionThreshold.toFixed(2)
 }
-export async function loadFaceModels(model:FaceModelId='buffalo_s'):Promise<{det:ort.InferenceSession;rec:ort.InferenceSession}>{
+export async function loadFaceModels(model:FaceModelId='buffalo_s'):Promise<{det:Ort.InferenceSession;rec:Ort.InferenceSession;ort:OrtModule}>{
   if(modelPromise&&loadedModel!==model)await releaseCurrentModels()
   if(!modelPromise){
     loadedModel=model
     modelPromise=(async()=>{
       const assets=faceAssets()
-      ort.env.wasm.wasmPaths=assets.wasm
-      // Multi-threaded WASM needs SharedArrayBuffer, which the host CSP
-      // may disable; only enable it when the page is cross-origin isolated.
-      // Half the logical cores, capped at 8: leaves headroom for the UI
-      // and host app, and operator parallelism saturates beyond that.
-      ort.env.wasm.numThreads=globalThis.crossOriginIsolated
-        ? Math.max(1,Math.min(8,Math.floor((navigator.hardwareConcurrency||2)/2)))
-        : 1
-      ort.env.wasm.proxy=false
       const [detBytes,recBytes]=await Promise.all([
         modelBytes(model,'detection'),modelBytes(model,'recognition')
       ])
-      const create=async(providers:string[])=>{
-        const options:ort.InferenceSession.SessionOptions={executionProviders:providers,graphOptimizationLevel:'all'}
+      const create=async(ort:OrtModule,providers:string[])=>{
+        ort.env.wasm.wasmPaths=assets.wasm
+        // Multi-threaded WASM needs SharedArrayBuffer, which the host CSP
+        // may disable; only enable it when cross-origin isolated. Half the
+        // logical cores, capped at 8, leaves headroom for UI and host.
+        ort.env.wasm.numThreads=globalThis.crossOriginIsolated
+          ? Math.max(1,Math.min(8,Math.floor((navigator.hardwareConcurrency||2)/2)))
+          : 1
+        ort.env.wasm.proxy=false
+        const options:Ort.InferenceSession.SessionOptions={executionProviders:providers,graphOptimizationLevel:'all'}
         const det=await ort.InferenceSession.create(detBytes,options)
         try{
           const rec=await ort.InferenceSession.create(recBytes,options)
-          return {det,rec}
+          return {det,rec,ort}
         }catch(error){await det.release();throw error}
       }
-      // Prefer GPU when the host WebView exposes WebGPU; fall back to
-      // CPU WASM if adapter/session creation fails for any reason.
-      if('gpu' in navigator){
+      // Prefer GPU when the host WebView exposes a WebGPU adapter. The
+      // webgpu and wasm bundles are separate modules: a failed WebGPU
+      // init poisons its WASM runtime, so fallback must load the plain
+      // wasm bundle fresh instead of reusing the webgpu one.
+      const gpu=(navigator as Navigator&{gpu?:{requestAdapter():Promise<unknown>}}).gpu
+      if(gpu){
         try{
-          const sessions=await create(['webgpu'])
-          console.info('[MoPhotos] face inference backend: webgpu')
-          return sessions
+          const adapter=await gpu.requestAdapter()
+          if(adapter){
+            const ort=await import('onnxruntime-web/webgpu') as OrtModule
+            const sessions=await create(ort,['webgpu'])
+            console.info('[MoPhotos] face inference backend: webgpu')
+            return sessions
+          }
         }catch(error){
           console.info('[MoPhotos] WebGPU unavailable, falling back to wasm',error)
         }
       }
+      const ort=await import('onnxruntime-web/wasm') as OrtModule
+      const sessions=await create(ort,['wasm'])
       console.info('[MoPhotos] face inference backend: wasm threads='+ort.env.wasm.numThreads)
-      return create(['wasm'])
+      return sessions
     })().catch(error=>{if(loadedModel===model){modelPromise=null;loadedModel=null}throw error})
   }
   return modelPromise
 }
-function tensorFloats(tensor:ort.Tensor):Float32Array{
+function tensorFloats(tensor:Ort.Tensor):Float32Array{
   if(tensor.data instanceof Float32Array)return tensor.data
   throw new Error('人脸模型输出不是 Float32 数据')
 }
@@ -120,7 +129,7 @@ export async function processFaceImage(blob:Blob,signal:AbortSignal,model:FaceMo
     ctx.drawImage(bitmap,0,0,width,height)
     const image=ctx.getImageData(0,0,INPUT_SIZE,INPUT_SIZE)
     const name=models.det.inputNames[0]
-    const outputs=await models.det.run({[name]:new ort.Tensor('float32',rgbToChw(image,INPUT_SIZE,'bgr'),[1,3,INPUT_SIZE,INPUT_SIZE])})
+    const outputs=await models.det.run({[name]:new models.ort.Tensor('float32',rgbToChw(image,INPUT_SIZE,'bgr'),[1,3,INPUT_SIZE,INPUT_SIZE])})
     const arrays=models.det.outputNames.map(name=>tensorFloats(outputs[name]))
     const faces=decodeScrfd(arrays,INPUT_SIZE,bitmap.width,bitmap.height,scale,detectionThreshold)
     const results:FaceResult[]=[]
@@ -140,7 +149,7 @@ export async function processFaceImage(blob:Blob,signal:AbortSignal,model:FaceMo
       alignedCtx.setTransform(1,0,0,1,0,0)
       const rgb=alignedCtx.getImageData(0,0,112,112)
       const output=await models.rec.run({
-        [models.rec.inputNames[0]]:new ort.Tensor('float32',rgbToChw(rgb,112,'rgb'),[1,3,112,112])
+        [models.rec.inputNames[0]]:new models.ort.Tensor('float32',rgbToChw(rgb,112,'rgb'),[1,3,112,112])
       })
       results.push({...box,embedding:embedString(tensorFloats(output[models.rec.outputNames[0]]))})
     }
