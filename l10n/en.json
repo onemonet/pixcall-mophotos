@@ -267,5 +267,7 @@
   "previewRotateRight": "Rotate right",
   "galleryPersonCount": "people",
   "mapSourceLabel": "Map source",
-  "mapSourceAmap": "Amap"
+  "mapSourceAmap": "Amap",
+  "autoScanTitle": "Auto scan",
+  "autoScanHint": "After switching folders, scan new photos for locations automatically. With face recognition on, faces are scanned and grouped too."
 }

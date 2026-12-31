@@ -42,6 +42,7 @@ const AMAP_SECURITY_STORAGE='amap.security.v1'
 const AMAP_WEB_SERVICE_KEY_STORAGE='amap.webServiceKey.v1'
 const REVERSE_GEOCODE_STORAGE='amap.reverseGeocode.enabled.v1'
 const MAP_SOURCE_STORAGE='map.source.v1'
+const AUTO_SCAN_STORAGE='scan.auto.v1'
 const AMAP_CONSOLE='https://console.amap.com/dev/key/app'
 type FaceModelDownloadState={model:FaceModelId;status:'downloading'|'ready'|'error';progress?:FaceModelDownloadProgress;error?:string}
 
@@ -66,6 +67,8 @@ export default function App(){
   const [amapWebServiceKey,setAmapWebServiceKey]=useState('')
   const [reverseGeocodingEnabled,setReverseGeocodingEnabled]=useState(true)
   const [mapSource,setMapSource]=useState<'amap'|'osm'>('amap')
+  const [autoScan,setAutoScan]=useState(true),[rowsReady,setRowsReady]=useState(false)
+  const autoGeoKey=useRef(''),autoFaceKey=useRef('')
   const [showAmapKey,setShowAmapKey]=useState(false),[showAmapSecurity,setShowAmapSecurity]=useState(false)
   const placeKey=amapWebServiceKey.trim()||amapKey
   // Panel visibility: the map is the canvas, everything else is an overlay.
@@ -360,7 +363,7 @@ export default function App(){
     if(!connected||!entries.length||scanning)return
     let cancelled=false
     void withDatabase(connection=>readCache(connection,entries)).then(cache=>{
-      if(!cancelled)setRows(previous=>({...previous,...cache}))
+      if(!cancelled){setRows(previous=>({...previous,...cache}));setRowsReady(true)}
     }).catch(e=>{if(!cancelled)setMessage(errorText(e))})
     return()=>{cancelled=true}
   },[connected,entries,folderId,scanning])
@@ -396,12 +399,40 @@ export default function App(){
     return()=>controller.abort()
   },[activeView,connected,entries,rows,reverseGeocodingEnabled,placeKey,mapSource])
 
+  // Incremental auto-scan: after a folder's cached data is loaded, scan
+  // only new/changed photos. Coordinates first, then faces (only when
+  // face recognition is enabled) with automatic regrouping afterwards.
+  useEffect(()=>{
+    if(!autoScan||!connected||!rowsReady||!entries.length||scanning||busy||faceRunning||folderBusy)return
+    const timer=setTimeout(()=>{
+      const pendingGeo=entries.filter(entry=>!fresh(entry,rows[entry.id])||((entry.contentType==='image/jpeg'||/\.jpe?g$/i.test(entry.name))&&Number(rows[entry.id]?.metadata_scanned)!==1))
+      if(pendingGeo.length){
+        const key=folderId+':'+pendingGeo.map(entry=>entry.id).join(',')
+        if(autoGeoKey.current!==key){autoGeoKey.current=key;void scanSelection()}
+        return
+      }
+      if(faceSettingsReady&&faceSettings.enabled){
+        const modelKey=faceModelKey(faceSettings.model,faceSettings.minDetectionThreshold)
+        const pendingFace=entries.filter(entry=>!faceIsFresh(faceScans[entry.id],fingerprint(entry),modelKey))
+        if(pendingFace.length){
+          const key=folderId+':'+modelKey+':'+pendingFace.map(entry=>entry.id).join(',')
+          if(autoFaceKey.current!==key){autoFaceKey.current=key;void scanFaces(true)}
+        }
+      }
+    },800)
+    return()=>clearTimeout(timer)
+  },[autoScan,connected,rowsReady,entries,rows,faceScans,scanning,busy,faceRunning,folderBusy,faceSettings.enabled,faceSettingsReady,faceSettings.model,faceSettings.minDetectionThreshold,folderId])
+  function changeAutoScan(enabled:boolean){
+    setAutoScan(enabled)
+    autoGeoKey.current='';autoFaceKey.current=''
+    void pixcall.storage.set(AUTO_SCAN_STORAGE,String(enabled)).catch(error=>setMessage(errorText(error)))
+  }
   async function loadFolder(id:string){
     if(closing.current||!context||scanning||faceRunning||(busy&&!!db.current))return
     abort.current?.abort()
     const controller=new AbortController()
     abort.current=controller
-    setFolderId(id);setEntries([]);setRows({});setPlaceRecords({});setFaceScans({});setSelected('');setPersonFilter(null);setCluster(null);setListOpen(false);setPlaceResults([]);setFilters(EMPTY_FILTERS);setTimeRange(null);setMessage('');setProgress(0)
+    setFolderId(id);setEntries([]);setRows({});setRowsReady(false);autoGeoKey.current='';autoFaceKey.current='';setPlaceRecords({});setFaceScans({});setSelected('');setPersonFilter(null);setCluster(null);setListOpen(false);setPlaceResults([]);setFilters(EMPTY_FILTERS);setTimeRange(null);setMessage('');setProgress(0)
     if(!id){abort.current=null;setFolderBusy(false);return}
     setFolderBusy(true)
     try{
@@ -419,7 +450,7 @@ export default function App(){
     }
   }
   async function scanSelection(force=false){
-    if(!context||!connected)return
+    if(!context||!connected||scanning||faceRunning)return
     setBusy(true);setScanning(true);setMessage('');setProgress(0);const controller=new AbortController();abort.current=controller
     try{
       await ensureLibrary()
@@ -491,10 +522,10 @@ export default function App(){
     setFaceRecords(result.faces);setFacePeople(result.people);setFaceScans(result.scans)
   }
   useEffect(()=>{
-    if(!faceSettingsReady||(!facesOpen&&activeView!=='explore')||(!facesOpen&&!faceSettings.enabled)||!connected||faceRunning)return
+    if(!faceSettingsReady||(!facesOpen&&!faceSettings.enabled)||!connected||faceRunning)return
     void refreshFaceData().catch(error=>setFaceStatus(errorText(error)))
   },[facesOpen,connected,folderId,entries,activeView,faceSettings.enabled,faceSettingsReady])
-  async function scanFaces(){
+  async function scanFaces(autoGroupAfter=false){
     if(!faceSettingsReady||!faceSettings.enabled||!context||!connected||busy||faceRunning||!entries.length)return
     const settings=faceSettingsRef.current,modelKey=faceModelKey(settings.model,settings.minDetectionThreshold)
     const list=[...entries],controller=new AbortController()
@@ -552,6 +583,9 @@ export default function App(){
       }
       await Promise.all(Array.from({length:Math.min(3,list.length)},worker))
       })
+      if(autoGroupAfter&&analyzed>0){
+        await withDatabase(conn=>conn.faces.regroup(settings.maxRecognitionThreshold,settings.minRecognitionCount))
+      }
       await refreshFaceData()
       setFaceStatus(backend+' · '+t('faceScanResult').replace('{photos}',String(analyzed))
         .replace('{faces}',String(detected)).replace('{failed}',String(failed)))
@@ -632,8 +666,10 @@ export default function App(){
       pixcall.storage.get(AMAP_SECURITY_STORAGE).catch(()=>null),
       pixcall.storage.get(AMAP_WEB_SERVICE_KEY_STORAGE).catch(()=>null),
       pixcall.storage.get(REVERSE_GEOCODE_STORAGE).catch(()=>null),
-      pixcall.storage.get(MAP_SOURCE_STORAGE).catch(()=>null)
-    ]).then(([key,security,webServiceKey,reverseEnabled,source])=>{
+      pixcall.storage.get(MAP_SOURCE_STORAGE).catch(()=>null),
+      pixcall.storage.get(AUTO_SCAN_STORAGE).catch(()=>null)
+    ]).then(([key,security,webServiceKey,reverseEnabled,source,auto])=>{
+      if(auto==='false')setAutoScan(false)
       if(source==='osm'||source==='amap')setMapSource(source)
       if(key){setAmapKey(key);setKeyDraft(key)}
       if(security){setAmapSecurity(security);setSecretDraft(security)}
@@ -855,6 +891,13 @@ export default function App(){
               {!folderId&&<p className="text-xs text-warning-500">{t('selectScopeInSettings')}</p>}
               {!!folderId&&<p className="text-xs text-default-400">{t('scopeLoadedCount').replace('{count}',String(entries.length))}</p>}
               <div className="space-y-2 pt-1">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-0.5">
+                    <h3 className="text-sm font-medium text-default-700">{t('autoScanTitle')}</h3>
+                    <p className="text-xs leading-5 text-default-500">{t('autoScanHint')}</p>
+                  </div>
+                  <Switch size="sm" isSelected={autoScan} aria-label={t('autoScanTitle')} onValueChange={changeAutoScan}/>
+                </div>
                 <p className="text-xs leading-5 text-default-500">{t('scanSettingsHint')}</p>
                 <div className="flex flex-wrap gap-2">
                   {abort.current

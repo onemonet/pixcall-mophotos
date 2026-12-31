@@ -267,5 +267,7 @@
   "previewRotateRight": "向右旋轉",
   "galleryPersonCount": "個人物",
   "mapSourceLabel": "地圖來源",
-  "mapSourceAmap": "高德地圖"
+  "mapSourceAmap": "高德地圖",
+  "autoScanTitle": "自動掃描",
+  "autoScanHint": "切換資料夾後自動掃描新照片的位置；人臉辨識開啟時也會自動掃描人臉並分組。"
 }

@@ -267,5 +267,7 @@
   "previewRotateRight": "向右旋转",
   "galleryPersonCount": "个人物",
   "mapSourceLabel": "地图来源",
-  "mapSourceAmap": "高德地图"
+  "mapSourceAmap": "高德地图",
+  "autoScanTitle": "自动扫描",
+  "autoScanHint": "切换文件夹后自动扫描新照片的位置；人脸识别开启时也会自动扫描人脸并分组。"
 }
