@@ -879,10 +879,14 @@ export default function App(){
               <div className="w-full space-y-3">
                 <div className="w-full space-y-1">
                   <p className="text-sm font-medium text-default-700">{t('mapSourceLabel')}</p>
-                  <div className="flex gap-2" role="group" aria-label={t('mapSourceLabel')}>
-                    <Button size="sm" variant={mapSource==='amap'?'solid':'flat'} color={mapSource==='amap'?'primary':'default'} onPress={()=>changeMapSource('amap')}>{t('mapSourceAmap')}</Button>
-                    <Button size="sm" variant={mapSource==='osm'?'solid':'flat'} color={mapSource==='osm'?'primary':'default'} onPress={()=>changeMapSource('osm')}>OpenStreetMap</Button>
-                  </div>
+                  <Select size="sm" aria-label={t('mapSourceLabel')} selectedKeys={[mapSource]}
+                    onSelectionChange={keys=>{
+                      const source=keys==='all'?'amap':String([...keys][0])
+                      if(source==='amap'||source==='osm')changeMapSource(source)
+                    }}>
+                    <SelectItem key="amap">{t('mapSourceAmap')}</SelectItem>
+                    <SelectItem key="osm">OpenStreetMap</SelectItem>
+                  </Select>
                 </div>
                 {mapSource==='amap'&&<>
                 <div className="w-full space-y-1">
