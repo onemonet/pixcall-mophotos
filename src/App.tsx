@@ -729,7 +729,7 @@ export default function App(){
     </header>
     <div className="relative flex min-h-0 flex-1">
       <Sidebar view={activeView} connected={connected}
-        onOpenSettings={openSettings} onOpenPeople={openPeople} onNavigate={page=>{
+        onOpenSettings={openSettings} onNavigate={page=>{
         setActiveView(page)
         setFacesOpen(false)
         setListOpen(false)

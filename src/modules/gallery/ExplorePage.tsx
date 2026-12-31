@@ -100,19 +100,19 @@ export default function ExplorePage({context,entries,rows,places,placesLoading,p
   return <div className="flex h-full flex-col bg-background">
     <header className="flex min-h-[70px] shrink-0 items-center justify-between border-b border-divider px-6 py-3">
       <div className="flex items-center gap-2"><Search size={19} className="text-primary"/><h1 className="text-lg font-semibold">{t('nav_explore')}</h1></div>
-      {faceRecognitionEnabled&&managePeople}
+      {managePeople}
     </header>
     <div className="min-h-0 flex-1 space-y-8 overflow-auto overscroll-contain p-6">
-      {faceRecognitionEnabled&&<section>
+      <section>
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-sm font-semibold">{t('facePersons')} · {people.length}</h2>
-          {people.length>1&&<Button size="sm" variant="light" endContent={<ChevronRight size={14}/>}
+          <h2 className="text-sm font-semibold">{t('facePersons')}{faceRecognitionEnabled?' · '+people.length:''}</h2>
+          {faceRecognitionEnabled&&people.length>1&&<Button size="sm" variant="light" endContent={<ChevronRight size={14}/>}
             onPress={()=>setView({kind:'people'})}>{t('galleryViewAll')}</Button>}
         </div>
-        {people.length?<div className="flex w-full flex-nowrap gap-5 overflow-x-auto">
+        {faceRecognitionEnabled&&people.length?<div className="flex w-full flex-nowrap gap-5 overflow-x-auto">
           {personCards(true)}
-        </div>:<p className="rounded-xl bg-default-100 px-4 py-6 text-sm text-default-500">{t('galleryPeopleEmpty')}</p>}
-      </section>}
+        </div>:<p className="rounded-xl bg-default-100 px-4 py-6 text-sm text-default-500">{t(faceRecognitionEnabled?'galleryPeopleEmpty':'galleryPeopleDisabled')}</p>}
+      </section>
       <section>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-sm font-semibold">{t('galleryPlaces')}</h2>

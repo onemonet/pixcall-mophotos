@@ -1,4 +1,4 @@
-import {Images,Search,Map as MapIcon,PanelLeftClose,PanelLeftOpen,Settings,UsersRound} from 'lucide-react'
+import {Images,Search,Map as MapIcon,PanelLeftClose,PanelLeftOpen,Settings} from 'lucide-react'
 import {Button} from '@heroui/react'
 import ActionTooltip from '../../ActionTooltip'
 import {useState} from 'react'
@@ -11,11 +11,10 @@ const pages=[
   {key:'explore' as const,Icon:Search},
   {key:'map' as const,Icon:MapIcon}
 ]
-export default function Sidebar({view,onNavigate,onOpenSettings,onOpenPeople,connected}:{
+export default function Sidebar({view,onNavigate,onOpenSettings,connected}:{
   view:AlbumView
   onNavigate:(page:AlbumView)=>void
   onOpenSettings:()=>void
-  onOpenPeople:()=>void
   connected:boolean
 }){
   const [collapsed,setCollapsed]=useState(true)
@@ -48,15 +47,6 @@ export default function Sidebar({view,onNavigate,onOpenSettings,onOpenPeople,con
       </div>)}
     </div>
     <div className="mt-auto space-y-1 border-t border-divider p-2">
-      <div className={collapsed?'flex justify-center':'w-full'}>
-        <ActionTooltip placement="right" label={t('faceTitle')}>
-          <Button size="sm" variant="light" isIconOnly={collapsed}
-            aria-label={t('faceTitle')} onPress={onOpenPeople}
-            className={(collapsed?iconClass:expandedClass)+' rounded-lg text-default-600 hover:bg-default-100'}>
-            <UsersRound size={18} className="shrink-0"/>{!collapsed&&<span className="text-sm">{t('faceTitle')}</span>}
-          </Button>
-        </ActionTooltip>
-      </div>
       <div className={collapsed?'flex justify-center':'w-full'}>
         <ActionTooltip placement="right" label={t('settings')}>
           <Button size="sm" variant="light" isIconOnly={collapsed}

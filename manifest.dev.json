@@ -2,7 +2,7 @@
   "id": "pixcall-mophotos",
   "name": "%name%",
   "description": "%description%",
-  "version": "0.9.0-beta.9",
+  "version": "0.9.0-beta.10",
   "author": "onemo",
   "icon": "icons/icon.png",
   "minimum_core_version": "0.9.7",
